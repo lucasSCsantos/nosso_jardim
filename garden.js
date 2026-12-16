@@ -1,0 +1,172 @@
+import * as T from 'three'
+const {sin,cos,PI}=Math
+const random=s=>()=> (s=s*16807%2147483647)/2147483647
+function batch(){
+ const p=[],rgb=[],idx=[],colors={}
+ function grid(n,m,fn){
+ let base=p.length/3
+ for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+ let [x,y,z,col,b]=fn(i/n,j/m)
+ let c=colors[col]??=new T.Color(col)
+ p.push(x,y,z);rgb.push(c.r*b,c.g*b,c.b*b)
+ let k=base+j*(n+1)+i
+ if(i*j)idx.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+ }}
+ function mesh(){
+ let g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ g.setIndex(idx)
+ return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+ }
+ return {grid,mesh}
+}
+const path=z=>1.45*sin(z*.62-.45)
+const ground=(x,z)=>.13*sin(x*.98+z*.4)+.12*cos(z*1.4-x*.38)+.022*x*x
+function land(){
+ const {grid,mesh}=batch(),r=random(422)
+ grid(130,115,(u,v)=>{
+ let x=u*28-14,z=v*22-13
+ return [x,ground(x,z),z,'#809441',.51+.17*sin(x+z)+r()*.18]
+ })
+ for(let i=0;i<26500;i++){
+ let x=24*r()-12,z=r()*19-12,y=ground(x,z)-.025,a=r()*6.28,h=.08+r()*.27
+ let c=['#98b83e','#aebd50','#6a9437','#497930','#ced564'][i%5]
+ grid(1,2,(u,v)=>[x+.09*(u-.5)*(1-v)+cos(a)*v*v*.17,y+h*v,z+sin(a)*v*v*.17,c,.31+v*.82])
+ }
+ for(let i=0;i<26;i++){
+ let z=7-i*.72,x=path(z),y=ground(x,z),s=.51+r()*.26
+ grid(9,3,(u,v)=>{
+ const a=u*PI*2,d=v===1?0:v>.4?.84:1
+ return [x+s*d*cos(a),y+[-.16,.127,.19,.214][v*3],z+.44*d*sin(a),'#dbc092',[.26,.54,.93,1][v*3]]
+ })
+ }
+ return mesh()
+}
+function plant(grid,x,z,seed,special){
+ const r=random(seed*761+77),y=ground(x,z),kind=special?0:r(),tulip=kind<.56,lupine=kind>.84
+ const s=(.73+r()*.55)*(special?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
+ const X=x+lean,Y=y+h
+ grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),'#79a043',.35+.42*v+.26*cos(u*6.28)])
+ for(let i=0;i<5;i++){
+ let a=i*2.4+seed,l=h*(.48+r()*.42),b=.24+r()*.48
+ grid(2,6,(u,v)=>{
+ let w=(u-.5)*.28*s*Math.pow(sin(v*PI),.65),d=v*(.21+b*v)*s
+ return [x+cos(a)*d-sin(a)*w,y+l*v*(1.32-v*.54)-Math.abs(w)*.46,z+sin(a)*d+cos(a)*w,i%2?'#99b94b':'#57933e',.22+v*.94+(u===.5?.17:0)]
+ })
+ }
+ if(tulip){
+ const color=special?'#f84d78':['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
+ for(let i=0;i<6;i++){
+ const a=seed+i*PI/3
+ grid(5,6,(u,v)=>{
+ let t=a+(u-.5)*2.46,d=(.044+.138*sin(v*2.45)+v*(i%2?.058:.004))*s
+ return [X+cos(t)*d+lean*v*.45,Y+s*v*(.38+.068*sin(PI*u)+.026*(i%2)),z+sin(t)*d,color,.31+.72*v+.14*cos(t+2)+.22*sin(u*PI)-.085*(i%2)+(v===1?.18:0)]
+ })
+ }
+ }else{
+ let color=lupine?(seed%2?'#bb91ec':'#9462ce'):(seed%3?'#fff9e7':'#ffc331')
+ for(let i=0;i<(lupine?17:11);i++){
+ let a=lupine?i*2.4:i*2*PI/11,d=lupine?.15*(1-i/26):.29
+ grid(3,4,(u,v)=>{
+ let w=(u-.5)*.15*sin(v*2.93),q=.03+d*v
+ return [X+s*(cos(a)*q-sin(a)*w),Y+s*(lupine?i*.036+.1*v:.12*v-.055*v*v-.14*q*sin(a))-.45*Math.abs(w),z+s*(sin(a)*q+cos(a)*w),color,.55+v*.6+.1*cos(a)]
+ })
+ }
+ if(!lupine)grid(9,3,(u,v)=>[X+.093*s*cos(6.28*u)*cos(v*1.57),Y+.077*s*sin(v*1.57),z+.093*s*sin(6.28*u)*cos(v*1.57),'#ffad16',.67+.6*v])
+ }
+ return new T.Vector3(X,Y+(lupine?.62:tulip?.46:.13)*s,z)
+}
+export function garden(canvas){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,60)
+ scene.fog=new T.FogExp2(0xfff5d9,.038)
+ scene.add(land())
+ const positions=[]
+ for(let row=0;row<19;row++)for(let col=-10;col<=10;col++){
+ if(!col)continue
+ let z=5.8-row*.915,x=path(z)+Math.sign(col)*(.39+Math.abs(col)*1.01)
+ positions.push([x,z])
+ }
+ let r=random(213)
+ for(let i=positions.length-1;i;i--){
+ let k=Math.floor(r()*(i+1));[positions[i],positions[k]]=[positions[k],positions[i]]
+ }
+ for(let [i,x,z] of [[0,-3,3],[57,2,2],[125,-1,-2],[204,4,-3],[274,-5,-4],[330,5,1],[362,-1,2],[365,1,3],[364,-2,0]]){
+ let k=positions.reduce((b,p,j)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(positions[b][0]-x,positions[b][1]-z)?j:b,0)
+ ;[positions[i],positions[k]]=[positions[k],positions[i]]
+ }
+ for(let i=0;i<380;i++)positions.push([positions[i][0]+.47,positions[i][1]+.42])
+ let plants,bud,points=[],mode=0,dx=0,zoom=0,start=0
+ function draw(){
+ let w=innerWidth,h=innerHeight
+ camera.aspect=w/h
+ const mobile=w<h
+ let z=mode===1?(mobile?18:13):10
+ scene.fog.density=mode===1?.012:.038
+ camera.position.set(dx,mode===1?(mobile?45:32):mobile?5:4,z)
+ camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
+ camera.zoom=Math.exp(zoom)
+ camera.updateProjectionMatrix()
+ renderer.render(scene,camera)
+ let visible=[]
+ const title=document.querySelector("main").getBoundingClientRect()
+ const limit=title.bottom+60
+ for(const {point,node} of points){
+ const p=point.clone().project(camera),x=(1+p.x)*w/2,y=(1-p.y)*h/2
+ node.hidden=mode===2||p.z>1||(y<limit&&Math.abs(x-w/2)<205)||y<115||y>h-80||x<25||x>w-25||visible.some(([a,b])=>Math.hypot(x-a,y-b)<52)
+ if(!node.hidden){visible.push([x,y]);node.style.left=x+'px';node.style.top=y+'px'}
+ }
+ }
+ function resize(){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
+ renderer.setSize(innerWidth,innerHeight);draw()
+ }
+ window.addEventListener('resize',resize)
+ function show(days,memories,view){
+ mode=view
+ for(const obj of [plants,bud])if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}
+ points=[]
+ const all=batch(),last=batch()
+ for(let i=0;i<days;i++){
+ let [x,z]=positions[i%positions.length],rand=random(i*91231+5312)
+ x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
+ const node=memories.get(i)
+ const point=plant(i===days-1?last.grid:all.grid,x,z,i+1,!!node||i===365)
+ if(node)points.unshift({point,node})
+ }
+ plants=all.mesh();bud=last.mesh();scene.add(plants,bud)
+ resize()
+ const id=++start,t=performance.now()
+ function grow(now){
+ if(start!==id)return
+ let v=Math.min(1,(now-t)/900)
+ bud.scale.y=1-(1-v)**3;draw()
+ if(v<1)requestAnimationFrame(grow)
+ }
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(grow)
+ }
+ function adjust(v){
+ if(!v)dx=zoom=0
+ else zoom=T.MathUtils.clamp(zoom+v,-.26,.52)
+ draw()
+ }
+ let drag
+ canvas.onpointerdown=e=>{drag=[e.clientX,dx];canvas.setPointerCapture(e.pointerId)}
+ canvas.onpointermove=e=>{
+ if(!drag)return
+ dx=T.MathUtils.clamp(drag[1]+(drag[0]-e.clientX)*14/innerHeight,-6,6);draw()
+ }
+ canvas.onlostpointercapture=()=>drag=null
+ canvas.onwheel=e=>adjust(-Math.sign(e.deltaY)*.08)
+ canvas.onclick=e=>{
+ let near=points.map(({node,point})=>{
+ let p=point.clone().project(camera)
+ return [Math.hypot(e.clientX-(1+p.x)*innerWidth/2,e.clientY-(1-p.y)*innerHeight/2-16),node]
+ }).sort((a,b)=>a[0]-b[0])[0]
+ if(near&&near[0]<28)near[1].click()
+ }
+ return {show,adjust}
+}
+
+

@@ -13,6 +13,7 @@ body:after{content:'';background:linear-gradient(transparent 72%,#1f321b66);poin
 #welcome strong{font:600 clamp(32px,min(8vw,8vh),62px)/1.08 'Cormorant Garamond',serif;text-wrap:balance;letter-spacing:-.035em}
 #welcome span{color:#803545}
 #welcome button:not(.action):after{content:'';position:absolute;inset:0}
+#welcome button:not(.action):active{scale:none}
 #rehearsal{position:fixed;z-index:5;left:8px;top:32%;background:#fffaf0;border-radius:16px;box-shadow:0 2px 12px #344c3926;font-size:13px}
 #rehearsal summary{cursor:pointer;padding:13px}
 #rehearsal button{padding:0 14px}

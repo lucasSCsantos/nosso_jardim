@@ -1,7 +1,11 @@
 import {chromium} from 'playwright'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-async function enterGarden(page){
+async function rehearsalAction(page,name){
+ await page.getByText('Ensaio',{exact:true}).click()
+ await page.getByRole('button',{name,exact:true}).click()
+}
+async function enterGarden(page,tapBackground=false){
  const next=page.getByRole('button',{name:/Toque para continuar/})
  const start=page.getByRole('button',{name:'Ver do início'})
  const messages=new Set()
@@ -9,14 +13,15 @@ async function enterGarden(page){
   await next.waitFor()
   assert.ok(!await start.isVisible())
   messages.add(await next.innerText())
-  await next.click()
+  if(tapBackground)await page.touchscreen.tap(190,680)
+  else await next.click()
  }
  assert.equal(messages.size,3)
  await start.click()
  await page.locator('#summary').waitFor()
 }
 async function checkVisit(browser){
- const page=await browser.newPage({timezoneId:'Asia/Tokyo'})
+ const page=await browser.newPage({timezoneId:'Asia/Tokyo',hasTouch:true})
  page.setDefaultTimeout(5000)
  await page.clock.setFixedTime(new Date('2026-12-19T20:59:00Z'))
  await page.goto('http://localhost:4173/?v=1')
@@ -29,18 +34,16 @@ async function checkVisit(browser){
  await page.getByRole('button',{name:/Toque para continuar/}).waitFor()
  await page.setViewportSize({width:390,height:844})
  await page.screenshot({path:'qa/introducao-mobile.png'})
- await enterGarden(page)
+ await enterGarden(page,true)
  await page.reload()
  await page.locator('#summary').waitFor()
  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'))
  await page.goto('http://localhost:4173/?ensaio=1')
  await enterGarden(page)
  assert.match(await page.locator('#summary').innerText(),/^366 flores/)
- await page.getByText('Ensaio',{exact:true}).click()
- await page.getByText('Reiniciar primeira visita').click()
+ await rehearsalAction(page,'Reiniciar primeira visita')
  await page.getByRole('button',{name:/Toque para continuar/}).waitFor()
- await page.getByText('Ensaio',{exact:true}).click()
- await page.getByText('Sair do ensaio').click()
+ await rehearsalAction(page,'Sair do ensaio')
  await page.getByText('Horário de São Paulo').waitFor()
  await page.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
@@ -298,11 +301,9 @@ await saveDay('Abertura')
 await switchGarden('1º jardim')
 await saveDay('Encerramento',['public/512.png'])
 await p.context().setOffline(true)
-await p.getByText('Ensaio',{exact:true}).click()
-await p.getByText('Reiniciar primeira visita').click()
+await rehearsalAction(p,'Reiniciar primeira visita')
 await enterGarden(p)
-await p.getByText('Ensaio',{exact:true}).click()
-await p.getByText('Sair do ensaio').click()
+await rehearsalAction(p,'Sair do ensaio')
 await enterGarden(p)
 for(const [year,note,widths] of [[2,'Abertura',[]],[1,'Encerramento',[512]]]){
  await p.locator('#album').click()

@@ -43,9 +43,51 @@ function land(){
  }
  return mesh()
 }
-function plant(grid,x,z,seed,tulipColor){
- const r=random(seed*761+77),y=ground(x,z),kind=tulipColor?0:r(),tulip=kind<.56,lupine=kind>.84
- const s=(.73+r()*.55)*(tulipColor?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
+function anniversaryGlow(){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=256
+ const ctx=canvas.getContext('2d')
+ ctx.translate(128,128)
+ const halo=ctx.createRadialGradient(0,0,0,0,0,128)
+ halo.addColorStop(0,'#fffde8')
+ halo.addColorStop(.35,'#ffe675d9')
+ halo.addColorStop(.65,'#ffb72f59')
+ halo.addColorStop(1,'#ffb72f00')
+ ctx.fillStyle=halo
+ ctx.fillRect(-128,-128,256,256)
+ ctx.fillStyle='#fffde2'
+ ctx.shadowColor='#ffb527'
+ ctx.shadowBlur=8
+ for(const [x,y,r] of [[-65,-33,14],[59,-61,17],[76,20,9],[-54,51,8],[-25,-79,6],[36,65,5],[-85,3,4]]){
+  ctx.beginPath()
+  ctx.moveTo(x,y-r)
+  ctx.quadraticCurveTo(x,y,x+r*.7,y)
+  ctx.quadraticCurveTo(x,y,x,y+r)
+  ctx.quadraticCurveTo(x,y,x-r*.7,y)
+  ctx.quadraticCurveTo(x,y,x,y-r)
+  ctx.fill()
+ }
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ return new T.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false})
+}
+function goldenTulip(grid,x,y,z,seed){
+ for(let i=0;i<10;i++){
+  const outer=i<5,angle=seed+i*PI*2/5+(outer?0:PI/5)
+  grid(16,16,(u,v)=>{
+   const arch=sin(PI*u),t=angle+(u-.5)*1.85
+   const radius=.035+(.29-.065*arch)*sin(v*2.65)+(outer?.21:.03)*v**4
+   const height=v*((outer?.38:.52)+.17*arch**2)
+   const rim=v===1||u===0||u===1
+   const color=rim?'#fff5b0':v<.25?'#dc720c':v<.65?'#ffad0a':'#ffdb48'
+   const light=rim?1.3:.52+.32*v+.35*arch+.48*Math.cos(8*u+angle)**8
+   return [x+cos(t)*radius,y+height,z+sin(t)*radius,color,light]
+  })
+ }
+}
+function plant(grid,x,z,seed,tulipColor,glow){
+ const r=random(seed*761+77),y=ground(x,z),kind=glow||tulipColor?0:r(),tulip=kind<.56,lupine=kind>.84
+ const s=(.73+r()*.55)*(glow||tulipColor?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
  const X=x+lean,Y=y+h
  grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),'#79a043',.35+.42*v+.26*cos(u*6.28)])
  for(let i=0;i<5;i++){
@@ -55,7 +97,12 @@ function plant(grid,x,z,seed,tulipColor){
  return [x+cos(a)*d-sin(a)*w,y+l*v*(1.32-v*.54)-Math.abs(w)*.46,z+sin(a)*d+cos(a)*w,i%2?'#99b94b':'#57933e',.22+v*.94+(u===.5?.17:0)]
  })
  }
- if(tulip){
+ if(glow){
+ goldenTulip(grid,X,Y,z,seed)
+ glow.position.set(X,Y+.32,z)
+ glow.scale.setScalar(1.86)
+ return new T.Vector3(X,Y+.69,z)
+ }else if(tulip){
  const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
@@ -82,6 +129,7 @@ export function garden(canvas){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,60)
  scene.fog=new T.FogExp2(0xfff5d9,.038)
  scene.add(land())
+ const glowMaterial=anniversaryGlow()
  const positions=[]
  for(let row=0;row<19;row++)for(let col=-10;col<=10;col++){
  if(!col)continue
@@ -127,6 +175,7 @@ export function garden(canvas){
  for(const obj of [plants,bud])if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}
  points=[]
  const all=batch(),last=batch()
+ const lights=[]
  for(let i=0;i<days;i++){
  const closing=i===length-1,opening=i===0&&year>1
  // Alternar as extremidades mantém a tulipa na mesma posição nos dois jardins.
@@ -141,11 +190,14 @@ export function garden(canvas){
  x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
  }
  const node=memories.get(i)
- const color=i===0&&year===1?'#fffdf6':opening||closing||node?'#f84d78':null
- const point=plant(i===days-1?last.grid:all.grid,x,z,slot+1,color)
+ const glow=opening||closing?new T.Sprite(glowMaterial):null
+ if(glow)lights.push({glow,lastDay:i===days-1})
+ const color=i===0&&year===1?'#fffdf6':node?'#f84d78':null
+ const point=plant(i===days-1?last.grid:all.grid,x,z,slot+1,color,glow)
  if(node)points.unshift({point,node})
  }
  plants=all.mesh();bud=last.mesh();scene.add(plants,bud)
+ for(const {glow,lastDay} of lights)(lastDay?bud:plants).add(glow)
  resize()
  const id=++start,t=performance.now()
  function grow(now){

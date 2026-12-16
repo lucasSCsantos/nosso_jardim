@@ -1,11 +1,18 @@
 import {chromium} from 'playwright'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+import {PNG} from 'pngjs'
+// A composição do Chrome pode arredondar um canal de cor em uma unidade.
+function sameScene(a,b){
+ const left=PNG.sync.read(a),right=PNG.sync.read(b)
+ return left.width===right.width&&left.height===right.height&&
+  left.data.every((value,i)=>Math.abs(value-right.data[i])<=1)
+}
 async function rehearsalAction(page,name){
  await page.getByText('Ensaio',{exact:true}).click()
  await page.getByRole('button',{name,exact:true}).click()
 }
-async function enterGarden(page,tapBackground=false){
+async function startYear(page,tapBackground=false){
  const next=page.getByRole('button',{name:/Toque para continuar/})
  const start=page.getByRole('button',{name:'Ver do início'})
  const messages=new Set()
@@ -18,7 +25,59 @@ async function enterGarden(page,tapBackground=false){
  }
  assert.equal(messages.size,3)
  await start.click()
+}
+async function enterGarden(page,tapBackground=false){
+ await startYear(page,tapBackground)
+ if(!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches))
+  await page.getByRole('button',{name:'Pular'}).click()
+ await page.getByRole('button',{name:'Explorar jardim'}).click()
  await page.locator('#summary').waitFor()
+}
+async function checkReplay(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844}})
+ page.setDefaultTimeout(5000)
+ await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
+ await page.goto('http://localhost:4173/?ensaio=1')
+ await startYear(page)
+ const button=name=>page.getByRole('button',{name,exact:true})
+ await button('Pausar').waitFor()
+ await page.getByText('19 de dezembro de 2025',{exact:true}).waitFor()
+ await page.screenshot({path:'qa/branca.png'})
+ await page.clock.fastForward(10000)
+ await button('Pausar').click()
+ const middle=await page.locator('#replay time').innerText()
+ assert.match(middle,/junho de 2026/)
+ await page.screenshot({path:'qa/meio.png'})
+ await page.clock.fastForward(25000)
+ assert.equal(await page.locator('#replay time').innerText(),middle)
+ await button('Retomar').click()
+ await page.clock.fastForward(9980)
+ assert.ok(await button('Pular').isVisible())
+ await page.clock.fastForward(40)
+ await button('Repetir').waitFor()
+ assert.equal(await page.locator('#replay time').innerText(),'19 de dezembro de 2026')
+ await page.screenshot({path:'qa/dourada.png'})
+ const scene=()=>page.screenshot({clip:{x:0,y:140,width:390,height:560}})
+ const end=await scene()
+ await button('Repetir').click()
+ await button('Pular').click()
+ assert.ok(end.equals(await scene()),'Pular mostra o mesmo pôr do sol')
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.reload()
+ await startYear(page)
+ await button('Explorar jardim').waitFor()
+ assert.ok(end.equals(await scene()),'Movimento reduzido mostra o pôr do sol diretamente')
+ await page.setViewportSize({width:1280,height:800})
+ await page.screenshot({path:'qa/por-do-sol.png'})
+ await button('Explorar jardim').click()
+ await page.locator('#prev').click()
+ await page.locator('#date').click()
+ await button('Ver do início').click()
+ await button('Explorar jardim').click()
+ assert.equal(await page.locator('#date span').innerText(),'18 de dezembro de 2026')
+ await page.close()
+ console.log('reprodução OK')
 }
 async function checkVisit(browser){
  const page=await browser.newPage({timezoneId:'Asia/Tokyo',hasTouch:true})
@@ -79,24 +138,24 @@ async function checkGrowth(browser){
  await page.goto('http://localhost:4173/?ensaio=preparar')
  const bud=await capture('00')
  const morning=await capture('09')
- assert.ok(!bud.equals(morning),'O broto precisa crescer até as 9h')
+ assert.ok(!sameScene(bud,morning),'O broto precisa crescer até as 9h')
  await at('09:59')
- assert.ok(morning.equals(await scene()),'A abertura só muda na hora cheia')
+ assert.ok(sameScene(morning,await scene()),'A abertura só muda na hora cheia')
  await at('10:00')
  await page.waitForTimeout(1500)
  const ten=await scene()
- assert.ok(!ten.equals(morning),'Às 10h a flor precisa crescer sem recarregar')
+ assert.ok(!sameScene(ten,morning),'Às 10h a flor precisa crescer sem recarregar')
  await page.locator('#prev').click()
  await page.locator('#date').click()
  await page.locator('#latest').click()
- assert.ok(ten.equals(await scene()),'Voltar para hoje recupera o estágio das 10h')
+ assert.ok(sameScene(ten,await scene()),'Voltar para hoje recupera o estágio das 10h')
  await at('18:00')
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
  const resumed=await scene()
  const mature=await capture('18')
- assert.ok(resumed.equals(mature),'Retomar depois de horas equivale a reabrir o jardim')
- assert.ok(!morning.equals(mature),'A flor ainda deve abrir depois das 9h')
- assert.ok(mature.equals(await capture('23')),'A flor permanece aberta até o fim do dia')
+ assert.ok(sameScene(resumed,mature),'Retomar depois de horas equivale a reabrir o jardim')
+ assert.ok(!sameScene(morning,mature),'A flor ainda deve abrir depois das 9h')
+ assert.ok(sameScene(mature,await capture('23')),'A flor permanece aberta até o fim do dia')
  await page.locator('#date').click()
  await page.clock.setFixedTime(new Date('2026-12-17T03:00:00Z'))
  await page.getByText('17 de dezembro de 2026',{exact:true}).waitFor({timeout:5000})
@@ -105,11 +164,11 @@ async function checkGrowth(browser){
  assert.match(await page.locator('#summary').textContent(),/^364 flores/)
  await page.emulateMedia({reducedMotion:'no-preference'})
  await page.locator('#prev').click()
- assert.ok(mature.equals(await scene()),'O histórico exibe a flor madura imediatamente')
+ assert.ok(sameScene(mature,await scene()),'O histórico exibe a flor madura imediatamente')
  await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'))
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
  assert.equal(await page.locator('#date span').textContent(),'16 de dezembro de 2026')
- assert.ok(mature.equals(await scene()),'A retomada preserva a seleção histórica')
+ assert.ok(sameScene(mature,await scene()),'A retomada preserva a seleção histórica')
  await page.close()
  console.log('crescimento OK')
 }
@@ -122,6 +181,8 @@ function photoWidths(page){
 fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
+await checkReplay(b)
+if(!process.argv.includes('--replay')){
 await checkVisit(b)
 await checkGrowth(b)
 const p=await b.newPage()
@@ -370,6 +431,7 @@ if(fs.existsSync('qa/legacy/index.html')){
   }
  }
  console.log('protótipo OK')
+}
 }
 }finally{await b.close()}
 

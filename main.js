@@ -9,12 +9,12 @@ import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronR
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
-import {firstVisit} from './visit'
+import {firstVisit,playYear} from './visit'
 const $=q=>document.querySelector(q)
 const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
 paint($('#sky'))
-const visitTime=await firstVisit($('#welcome'))
+const {now:visitTime,replay}=await firstVisit($('#welcome'))
 $('#experience').replaceWith($('#experience').content)
 const field=garden($('#garden'))
 const startDate='2025-12-19'
@@ -285,6 +285,16 @@ $('#date').onclick=()=>{
  $('.action').onclick=()=>{if(input.reportValidity()&&input.value){current=index(input.value);render();modal.close()}}
  $('#latest').onclick=()=>selectYear(year)
  $('#entry').onclick=()=>{if(input.reportValidity()&&input.value)openDay(index(input.value))}
+ if(availableYear()>1){
+  const replayButton=document.createElement('button')
+  replayButton.className='link'
+  replayButton.textContent='Ver do início'
+  replayButton.onclick=()=>{
+   modal.close()
+   playYear(field,first(2)+1,date,render)
+  }
+  modal.append(replayButton)
+ }
 }
 function render(){
  document.body.classList.toggle('aerial',mode===1)
@@ -321,6 +331,7 @@ $('#prev').onclick=()=>{current--;render()}
 $('#next').onclick=()=>{current++;render()}
 for(const [id,v] of [['plus',.12],['minus',-.12],['reset',0]])$('#'+id).onclick=()=>field.adjust(v)
 function refreshTime(){
+ if(document.body.classList.contains('playing'))return
  const now=today(),hour=hourNow()
  if(now===last&&hour===lastHour)return
  const changedDay=now!==last
@@ -351,6 +362,7 @@ $('#sound').onclick=()=>{
  $('#sound').innerHTML=icon(audio?'pause':'music-2')
  $('#sound').setAttribute('aria-label',audio?'Pausar música':'Tocar música');icons()
 }
+if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve))
 if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)

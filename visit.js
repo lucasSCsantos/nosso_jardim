@@ -54,10 +54,94 @@ export async function firstVisit(welcome){
    document.addEventListener('visibilitychange',check)
   })
  }
- if(simulate||(!prepare&&!localStorage.introductionSeen)){
+ const replay=simulate||(!prepare&&!localStorage.introductionSeen)
+ if(replay){
   await introduction(welcome)
   if(!simulate)localStorage.introductionSeen='1'
  }
  welcome.remove()
- return now
+ return {now,replay}
+}
+
+export function playYear(field,days,date,finish){
+ document.body.append(document.querySelector('#yearScene').content.cloneNode(true))
+ const panel=document.querySelector('#replay')
+ const [pause,skip,repeat,explore]=panel.querySelectorAll('button')
+ const time=panel.querySelector('time')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const duration=20000
+ let elapsed,started,frame,paused
+ document.body.classList.add('playing')
+ field.beginYear(days)
+ function show(){
+  // Uma pausa na primeira flor e uma aproximação final da dourada.
+  const phase=Math.max(0,Math.min(1,(elapsed-1400)/16600))
+  const index=Math.floor(phase*(days-1))
+  const sunset=Math.max(0,(elapsed-13000)/7000)
+  panel.style.setProperty('--sunset',sunset)
+  time.textContent=date(index)
+  field.reveal(index,elapsed/duration)
+ }
+ function end(){
+  cancelAnimationFrame(frame)
+  elapsed=duration
+  show()
+  pause.hidden=skip.hidden=true
+  repeat.hidden=reduced.matches
+  explore.hidden=false
+  explore.focus({preventScroll:true})
+ }
+ function tick(){
+  const now=performance.now()
+  elapsed+=now-started
+  started=now
+  if(elapsed>=duration)return end()
+  show()
+  frame=requestAnimationFrame(tick)
+ }
+ function resume(){
+  if(paused||document.hidden||elapsed>=duration)return
+  started=performance.now()
+  tick()
+ }
+ function stop(){
+  if(elapsed>=duration)return
+  cancelAnimationFrame(frame)
+  if(started!=null)elapsed+=performance.now()-started
+  started=null
+  if(elapsed>=duration)end()
+ }
+ function visibility(){
+  if(document.hidden)stop()
+  else resume()
+ }
+ function start(){
+  if(reduced.matches)return end()
+  elapsed=0
+  paused=false
+  repeat.hidden=explore.hidden=true
+  pause.hidden=skip.hidden=false
+  pause.textContent='Pausar'
+  pause.focus({preventScroll:true})
+  resume()
+ }
+ pause.onclick=()=>{
+  paused=!paused
+  pause.textContent=paused?'Retomar':'Pausar'
+  if(paused)stop()
+  else resume()
+ }
+ skip.onclick=end
+ repeat.onclick=start
+ explore.onclick=()=>{
+  document.removeEventListener('visibilitychange',visibility)
+  reduced.removeEventListener('change',end)
+  document.body.classList.remove('playing')
+  panel.remove()
+  finish()
+  document.querySelector('#garden').focus({preventScroll:true})
+ }
+ document.addEventListener('visibilitychange',visibility)
+ reduced.addEventListener('change',end)
+ start()
 }

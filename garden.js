@@ -19,7 +19,7 @@ function batch(){
  g.setIndex(idx)
  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  }
- return {grid,mesh,get vertexCount(){return p.length/3}}
+ return {grid,mesh,get vertexCount(){return p.length/3},get indexCount(){return idx.length}}
 }
 const path=z=>1.45*sin(z*.62-.45)
 const ground=(x,z)=>.13*sin(x*.98+z*.4)+.12*cos(z*1.4-x*.38)+.022*x*x
@@ -109,7 +109,7 @@ function plant(grid,x,z,seed,tulipColor,glow,growth){
  glow.scale.setScalar(1.86*size)
  return new T.Vector3(X,Y+height,z)
  }else if(tulip){
- const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
+ const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#e797ce','#ee4381'][Math.floor(r()*7)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
  grid(5,6,(u,v)=>{
@@ -153,6 +153,32 @@ export function garden(canvas){
  }
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
+ let sequence
+ function beginYear(days){
+  sequence={ends:[],progress:0}
+  viewState={days,memories:new Map(),view:0,calendar:{year:1,length:days}}
+  rebuild(days-1)
+ }
+ function reveal(index,fraction){
+  plants.geometry.setDrawRange(0,sequence.ends[index])
+  selected.mesh.visible=index===selected.index
+  sequence.progress=fraction
+  draw()
+ }
+ function frameYear(){
+  const t=sequence.progress
+  const close=T.MathUtils.smoothstep(t,.79,1)
+  const wide=T.MathUtils.smoothstep(t,.07,.36)
+  const {mesh,base,center}=selected
+  const scale=1+close*1.15
+  mesh.scale.setScalar(scale)
+  mesh.position.copy(base).multiplyScalar(1-scale)
+  const target=center.clone().multiplyScalar(scale).add(mesh.position)
+  camera.position.set(-1+wide,2.3+wide*3,5+wide*6)
+  camera.position.lerp(target.clone().add(new T.Vector3(0,.8,5.4)),close)
+  camera.lookAt(new T.Vector3(-1+wide,1.15,0).lerp(target,close))
+  camera.updateProjectionMatrix()
+ }
  function frameFlower(){
   const {mesh,base,center}=selected
   const scale=1+progress*1.5
@@ -178,7 +204,8 @@ export function garden(canvas){
  camera.position.set(dx,mode===1?(mobile?45:32):mobile?5:4,z)
  camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
  camera.zoom=Math.exp(zoom)
- if(selected)frameFlower()
+ if(sequence)frameYear()
+ else if(selected)frameFlower()
  else camera.updateProjectionMatrix()
  renderer.render(scene,camera)
  let visible=[]
@@ -197,6 +224,11 @@ export function garden(canvas){
  window.addEventListener('resize',resize)
  function show(days,memories,view,calendar){
  viewState={days,memories,view,calendar}
+ if(sequence){
+  sequence=null
+  camera.rotation.set(0,0,0)
+  return rebuild()
+ }
  rebuild(selected?.index)
  }
  function rebuild(index){
@@ -234,6 +266,7 @@ export function garden(canvas){
  const color=i===0&&year===1?'#fffdf6':node||i===index?'#f84d78':null
  const stage=i===today?growth:1
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage)
+ if(sequence)sequence.ends.push(all.indexCount)
  if(i===index){
   const mesh=flower.mesh()
   if(glow)mesh.add(glow)
@@ -247,6 +280,10 @@ export function garden(canvas){
  plants=all.mesh()
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
+ if(sequence){
+  plants.geometry.setDrawRange(0,sequence.ends[0])
+  selected.mesh.visible=false
+ }
  resize()
  }
  function highlight(index,amount){
@@ -289,7 +326,7 @@ export function garden(canvas){
  const target=points.find(({start,end})=>hit.face.a>=start&&hit.face.a<end)
  target?.node.click()
  })
- return {show,adjust,highlight,restore,bindMarker}
+ return {show,adjust,highlight,restore,bindMarker,beginYear,reveal}
 }
 
 

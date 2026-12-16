@@ -4,3 +4,4 @@
 - [02 — Crescimento por hora](issues/02-crescimento.md) concluído. A flor abre por etapas até as 18h de São Paulo e o histórico mostra flores maduras.
 - [03 — Polaroid e destaque](issues/03-polaroid.md) concluído. A flor selecionada fica visível enquanto as fotos são percorridas uma por vez.
 - [04 — Espera, introdução e ensaio](issues/04-primeira-visita.md) concluído. A estreia é liberada às 18h e o ensaio permite reiniciar a visita sem apagar lembranças.
+- [05 — Ver do início](issues/05-timelapse.md) concluído. O primeiro ano floresce em 20 segundos até a dourada ao pôr do sol. É possível rever pelo calendário.

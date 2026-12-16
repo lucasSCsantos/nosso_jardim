@@ -53,7 +53,7 @@ const memories=new Map()
 let examples=localStorage.examples!=="off"
 const key=(year,i)=>year+':'+i
 const memory=i=>memories.get(key(year,i))
-const readKey=item=>'read:'+key(item.year,item.i)
+const readKey=item=>'read:'+account+key(item.year,item.i)
 const unread=item=>item.updates?Math.max(0,item.updates-Number(localStorage.getItem(readKey(item)))):0
 const newsLabel=count=>count===1?'1 novidade':count+' novidades'
 function refreshNews(){
@@ -83,19 +83,30 @@ function add(item){
  old?.urls?.forEach(url=>URL.revokeObjectURL(url))
  memories.set(id,{...item,urls:item.files.map(file=>URL.createObjectURL(file))})
 }
-let loading=false
-async function syncPrivate(){
- if(loading)return
- loading=true
+const samples=new Map(memories)
+let loading,account=''
+function syncPrivate(){
+ return loading??=loadPrivate().finally(()=>{loading=null})
+}
+async function loadPrivate(){
+ let result
  try{
   const response=await fetch('/api/memories',{cache:'no-store'})
   if(!response.ok)throw new Error()
-  const items=await response.json()
-  for(const item of items)memories.set(key(item.year,item.i),item)
-  $('#syncError').hidden=true
- }catch{
-  $('#syncError').hidden=false
- }finally{loading=false}
+  result=await response.json()
+ }catch{result={account:'',items:[]}}
+ if(account&&account!==result.account){
+  $('dialog').close()
+  $('dialog').replaceChildren()
+  $('#stage').replaceChildren()
+  returnToLetter=null
+  clearPrint()
+ }
+ account=result.account
+ memories.clear()
+ for(const [id,item] of samples)memories.set(id,item)
+ for(const item of result.items)memories.set(key(item.year,item.i),item)
+ $('#syncError').hidden=!!account
 }
 if(hosted)await syncPrivate()
 else{
@@ -273,8 +284,10 @@ function browsePhotos(urls){
 function edit(i){
  popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><label>Dia'+dateInput(i)+'</label><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
  const input=$('input'),files=$('input[type=file]'),note=$('textarea')
+ let revision
  function sync(){
  let m=memory(index(input.value))
+ revision=m?.revision||''
  note.value=m&&!m.demo?m.text:''
  $('form small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
@@ -308,10 +321,12 @@ function edit(i){
   body.set('year',owner)
   body.set('i',j)
   body.set('text',text)
-  body.set('revision',previous?.revision||'')
+  body.set('revision',revision)
   for(const file of photos)body.append('photos',file)
   try{
-   const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':'1'},body})
+   const savingAccount=account
+   const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':savingAccount},body})
+   if(account!==savingAccount)return
    if(response.status===409)return failed('O jardim mudou em outro aparelho. Copie seu bilhete e recarregue antes de tentar novamente.')
    if(response.status===413)return failed('Envie menos de 24 MB por vez.')
    if(response.status===400)return failed('Use até 12 mil caracteres e fotos JPG, PNG, WebP, GIF ou AVIF.')
@@ -469,7 +484,6 @@ document.addEventListener('visibilitychange',refreshTime)
 window.addEventListener('pageshow',refreshTime)
 window.addEventListener('focus',refreshTime)
 if(hosted)window.addEventListener('focus',async()=>{
- if(modal.open||$('#replay'))return
  await syncPrivate()
  if(!modal.open&&!$('#replay'))render()
 })

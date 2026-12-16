@@ -5,10 +5,10 @@ async function memories(request,bucket,prefix){
  const index=prefix+'index.json'
  const record=await bucket.get(index)
  const items=record?await record.json():{}
- if(request.method==='GET')return reply(Object.values(items))
+ if(request.method==='GET')return reply({account:prefix,items:Object.values(items)})
  if(request.method!=='POST')return reply(null,405)
  if(request.headers.get('origin')!==new URL(request.url).origin||
-    request.headers.get('x-jardim')!=='1')return reply(null,403)
+    request.headers.get('x-jardim')!==prefix)return reply(null,403)
  if(Number(request.headers.get('content-length'))>24*1024*1024)return reply(null,413)
  const form=await request.formData()
  const year=Number(form.get('year')),i=Number(form.get('i'))

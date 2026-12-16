@@ -1,9 +1,16 @@
 import {chromium} from 'playwright'
 import fs from 'node:fs'
+function photoWidths(page){
+ return page.locator('dialog img').evaluateAll(images=>Promise.all(images.map(async img=>{
+  await img.decode()
+  return img.naturalWidth
+ })))
+}
 fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
 const p=await b.newPage()
+await p.clock.setFixedTime(new Date('2026-12-16T15:00:00Z'))
 p.on('pageerror',console.error)
 p.on('console',m=>{if(m.type()==='error')console.log(m.text())})
 await p.goto('http://localhost:4173/?v=1')
@@ -44,13 +51,107 @@ assert.equal(await p.locator('blockquote').textContent(),'Teste de lembrança')
 assert.equal(await p.locator('dialog img').count(),2)
 console.log('offline OK')
 await p.context().setOffline(false)
-await p.clock.setFixedTime(new Date('2026-12-19T14:00:00Z'))
+await p.clock.setFixedTime(new Date('2026-12-19T20:59:00Z'))
 await p.reload()
 await p.locator('#summary').waitFor()
 assert.match(await p.locator('#summary').textContent(),/366 flores/)
 await p.waitForTimeout(1400)
 await p.screenshot({path:'qa/sabado.jpg'})
 console.log('aniversário OK')
+await p.locator('#date').click()
+assert.equal(await p.getByText('Abrir 2º jardim').count(),0)
+await p.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
+await p.reload()
+await p.locator('#date').click()
+await p.screenshot({path:'qa/calendario.jpg',animations:'disabled'})
+await p.getByRole('button',{name:'Abrir 2º jardim'}).click()
+assert.match(await p.locator('#summary').textContent(),/^1 flor /)
+assert.ok(await p.locator('#prev').isDisabled())
+assert.ok(await p.locator('#next').isDisabled())
+await p.waitForTimeout(1200)
+await p.screenshot({path:'qa/segundo.jpg'})
+async function saveDay(text,photos=[]){
+ await p.locator('#date').click()
+ assert.equal(await p.locator('#entry').textContent(),'Adicionar lembrança')
+ await p.locator('#entry').click()
+ if(photos.length)await p.locator('input[type=file]').setInputFiles(photos)
+ await p.locator('textarea').fill(text)
+ await p.locator('.action').click()
+ await p.locator('blockquote').waitFor()
+ await p.locator('.close').click()
+}
+async function switchGarden(name){
+ await p.locator('#date').click()
+ await p.getByRole('button',{name,exact:true}).click()
+}
+await saveDay('Abertura')
+await switchGarden('1º jardim')
+await saveDay('Encerramento',['public/512.png'])
+await p.context().setOffline(true)
+await p.reload()
+for(const [year,note,widths] of [[2,'Abertura',[]],[1,'Encerramento',[512]]]){
+ await p.locator('#album').click()
+ const entries=p.locator('section button').filter({hasText:'19 de dezembro de 2026'})
+ assert.equal(await entries.count(),2)
+ await entries.filter({hasText:year+'º jardim'}).click()
+ assert.equal(await p.locator('blockquote').textContent(),note)
+ assert.deepEqual(await photoWidths(p),widths)
+ await p.locator('.close').click()
+ assert.match(await p.locator('#summary').textContent(),new RegExp(year+'º jardim'))
+}
+await p.context().setOffline(false)
+await p.clock.setFixedTime(new Date('2028-12-20T02:59:00Z'))
+await p.reload()
+await switchGarden('Abrir 3º jardim')
+assert.match(await p.locator('#summary').textContent(),/^367 flores/)
+await p.setViewportSize({width:1280,height:800})
+await p.locator('#date').click()
+const calendar=p.getByLabel('Escolher data')
+assert.equal(await calendar.getAttribute('min'),'2027-12-19')
+assert.equal(await calendar.getAttribute('max'),'2028-12-19')
+await p.screenshot({path:'qa/calendario-desktop.jpg',animations:'disabled'})
+await calendar.fill('2028-02-28')
+await p.locator('.action').click()
+await p.locator('#next').click()
+assert.equal(await p.locator('#date span').textContent(),'29 de fevereiro de 2028')
+await p.locator('#next').click()
+assert.equal(await p.locator('#date span').textContent(),'1 de março de 2028')
+console.log('jardins anuais OK')
+
+// Para testar a atualização, copie o dist do protótipo para qa/legacy antes do build.
+if(fs.existsSync('qa/legacy/index.html')){
+ const old=await b.newPage({serviceWorkers:'block'})
+ await old.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
+ await old.route('http://localhost:4173/**',route=>{
+  const path=new URL(route.request().url()).pathname
+  return route.fulfill({path:'qa/legacy'+(path==='/'?'/index.html':path)})
+ })
+ await old.goto('http://localhost:4173/')
+ await old.locator('#album').click()
+ await old.locator('#examples').click()
+ await old.locator('.action').click()
+ await old.locator('input[type=file]').setInputFiles(['public/512.png','public/192.png'])
+ await old.locator('textarea').fill('Do protótipo')
+ await old.locator('.action').click()
+ await old.locator('blockquote').waitFor()
+ await old.unrouteAll()
+ for(let pass=0;pass<2;pass++){
+  await old.reload()
+  await old.locator('#album').click()
+  const entry=old.locator('section button')
+  assert.equal(await entry.count(),1)
+  assert.match(await entry.textContent(),/1º jardim/)
+  await entry.click()
+  assert.equal(await old.locator('blockquote').textContent(),'Do protótipo')
+  assert.deepEqual(await photoWidths(old),[512,192])
+  if(!pass){
+   await old.locator('.action').click()
+   await old.locator('.action').click()
+   await old.locator('blockquote').waitFor()
+  }
+ }
+ console.log('protótipo OK')
+}
 }finally{await b.close()}
 import assert from 'node:assert/strict'
 

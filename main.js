@@ -14,27 +14,69 @@ paint($('#sky'))
 const field=garden($('#garden'))
 const start=Date.parse('2025-12-19'),day=86400000
 const index=d=>(Date.parse(d)-start)/day
-const today=()=>index(new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}))
+const timeZone='America/Sao_Paulo'
+const today=()=>index(new Date().toLocaleDateString('sv-SE',{timeZone}))
 const iso=i=>new Date(start+i*day).toISOString().slice(0,10)
 const date=i=>new Date(start+i*day).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'UTC'})
-let current=today(),mode=0
+const first=year=>index((2024+year)+'-12-19')
+const lastDay=year=>Math.min(today(),first(year+1))
+const label=year=>year+'º jardim'
+function availableYear(){
+ const day=today()
+ const year=Number(iso(day).slice(0,4))-2024
+ const hour=new Date().toLocaleTimeString('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'})
+ const anniversary=first(year)
+ return day>anniversary||(day===anniversary&&Number(hour)>=18)?year:Math.max(1,year-1)
+}
+let opened=Math.min(Number(localStorage.opened)||1,availableYear())
+let year=Math.min(Number(localStorage.gardenYear)||1,opened)
+let current=lastDay(year),mode=0
+function selectYear(value){
+ year=value
+ opened=Math.max(opened,year)
+ localStorage.opened=opened
+ localStorage.gardenYear=year
+ current=lastDay(year)
+ field.adjust(0)
+ render()
+ modal.close()
+}
+const dateInput=i=>'<input aria-label="Escolher data" type="date" required min="'+iso(first(year))+'" max="'+iso(lastDay(year))+'" value="'+iso(i)+'">'
 const memories=new Map()
 let examples=localStorage.examples!=="off"
-const visibleDays=()=>[...memories.keys()].filter(i=>examples||!memories.get(i).demo)
-for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(i,{text,demo:true})
+const key=(year,i)=>year+':'+i
+const memory=i=>memories.get(key(year,i))
+function visibleEntries(){
+ const now=today()
+ return [...memories.values()].filter(item=>item.year<=opened&&item.i<=now&&(examples||!item.demo))
+}
+const visibleDays=()=>visibleEntries().filter(item=>item.year===year).map(item=>item.i)
+for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
 const db=await new Promise((resolve,reject)=>{
  const req=indexedDB.open('nosso-jardim',1)
  req.onupgradeneeded=()=>req.result.createObjectStore('fotos')
  req.onsuccess=()=>resolve(req.result)
  req.onerror=()=>reject(req.error)
 })
-function add(i,item){
- const old=memories.get(i)
+function add(item){
+ const id=key(item.year,item.i)
+ const old=memories.get(id)
  old?.urls?.forEach(url=>URL.revokeObjectURL(url))
- memories.set(i,{...item,urls:item.files.map(file=>URL.createObjectURL(file))})
+ memories.set(id,{...item,urls:item.files.map(file=>URL.createObjectURL(file))})
 }
 const req=db.transaction('fotos').objectStore('fotos').getAll()
-await new Promise(resolve=>req.onsuccess=()=>{for(const item of req.result)add(item.i,item);resolve()})
+await new Promise(resolve=>req.onsuccess=()=>{
+ for(const item of req.result){
+  if(!item.year){
+   // A data compartilhada do protótipo pertence ao jardim que termina.
+   item.year=1
+   while(item.i>first(item.year+1))item.year++
+   item.legacy=true
+  }
+  add(item)
+ }
+ resolve()
+})
 const modal=$('dialog')
 function popup(html){
  modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
@@ -44,30 +86,40 @@ function popup(html){
  modal.scrollTop=0
 }
 modal.onclick=e=>{if(e.target===modal&&e.clientX<modal.getBoundingClientRect().left)modal.close()}
-const thumb=i=>memories.get(i).demo?'<img class="sample" style="filter:hue-rotate('+i+'deg)" src="/sample.svg" alt="Ilustração de exemplo">':'<img src="'+memories.get(i).urls[0]+'" alt="Foto de '+date(i)+'">'
+function thumb(item){
+ if(item.demo)return '<img class="sample" style="filter:hue-rotate('+item.i+'deg)" src="/sample.svg" alt="Ilustração de exemplo">'
+ if(!item.urls.length)return icon('heart')
+ return '<img src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
+}
 function openDay(i){
- let item=memories.get(i)
+ let item=memory(i)
  if(!item||(!examples&&item.demo))return edit(i)
- popup('<h2>'+date(i)+'</h2>'+(item.demo?thumb(i):item.urls.map(u=>'<img alt="Lembrança" src="'+u+'">').join(''))+'<blockquote></blockquote><button class="action">'+(item.demo?'Usar minhas fotos':'Editar lembrança')+'</button>'+(item.demo?'<small>Exemplo com ilustração</small>':''))
+ popup('<small>'+label(year)+'</small><h2>'+date(i)+'</h2>'+(item.demo?thumb(item):item.urls.map(u=>'<img alt="Lembrança" src="'+u+'">').join(''))+'<blockquote></blockquote><button class="action">'+(item.demo?'Usar minhas fotos':'Editar lembrança')+'</button>'+(item.demo?'<small>Exemplo com ilustração</small>':''))
  $('blockquote').textContent=item.text
  $('.action').onclick=()=>edit(i)
 }
 function edit(i){
- popup('<h2>Guardar lembrança</h2><form><label>Dia<input type="date" required min="'+iso(0)+'" max="'+iso(today())+'" value="'+iso(i)+'"></label><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
+ popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><label>Dia'+dateInput(i)+'</label><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
  const input=$('input'),files=$('input[type=file]'),note=$('textarea')
  function sync(){
- let m=memories.get(index(input.value))
- files.required=!m?.files
+ let m=memory(index(input.value))
  note.value=m?.files?m.text:''
  $('form small').textContent=m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
  sync();input.onchange=sync
  $('form').onsubmit=e=>{
  e.preventDefault()
- let j=index(input.value),item={i:j,text:note.value,files:[...(memories.get(j)?.files||[]),...files.files]}
+ const j=index(input.value),previous=memory(j)
+ const item={year,i:j,text:note.value,files:[...(previous?.files||[]),...files.files]}
+ if(!item.files.length&&!item.text.trim()){
+  $('form small').textContent='Escolha uma foto ou escreva um bilhete.'
+  return
+ }
  let tx=db.transaction('fotos','readwrite')
- tx.objectStore('fotos').put(item,j)
- tx.oncomplete=()=>{add(j,item);current=Math.max(current,j);render();openDay(j)}
+ const store=tx.objectStore('fotos')
+ if(previous?.legacy)store.delete(j)
+ store.put(item,[year,j])
+ tx.oncomplete=()=>{add(item);current=Math.max(current,j);render();openDay(j)}
  tx.onabort=()=>$('form small').textContent='Falha ao salvar. Confira o espaço disponível.'
  }
 }
@@ -80,21 +132,34 @@ function album(){
  localStorage.examples=examples?"on":"off"
  render();album()
  }
- for(const i of visibleDays().sort((a,b)=>b-a)){
+ for(const item of visibleEntries().sort((a,b)=>b.i-a.i||b.year-a.year)){
+ const {i}=item
  let btn=document.createElement('button')
- btn.innerHTML=thumb(i)+'<span>'+date(i)+(memories.get(i).demo?' · Exemplo':'')+'</span>'
- btn.onclick=()=>openDay(i)
+ btn.innerHTML=thumb(item)+'<span>'+label(item.year)+' · '+date(i)+(item.demo?' · Exemplo':'')+'</span>'
+ btn.onclick=()=>{
+  if(item.year!==year)selectYear(item.year)
+  openDay(i)
+ }
  $('section').append(btn)
  }
+ icons()
 }
 $('#album').onclick=album
 $('#date').onclick=()=>{
- popup('<h2>Dia no jardim</h2><input aria-label="Escolher data" type="date" min="'+iso(0)+'" max="'+iso(today())+'" value="'+iso(current)+'"><button class="action">Ver jardim</button><button class="link">Voltar para hoje</button><button class="link" id="entry"></button>')
+ popup('<h2>Dia no jardim</h2><nav></nav>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button><button class="link" id="entry"></button>')
+ for(let value=1;value<=Math.min(opened+1,availableYear());value++){
+  const button=document.createElement('button')
+  button.textContent=(value>opened?'Abrir ':'')+label(value)
+  button.setAttribute('aria-pressed',value===year)
+  button.onclick=()=>selectYear(value)
+  $('nav').append(button)
+ }
+ $('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
  const input=$('input')
  const sync=()=>$('#entry').textContent=visibleDays().includes(index(input.value))?'Abrir lembrança':'Adicionar lembrança'
  sync();input.onchange=sync
  $('.action').onclick=()=>{if(input.reportValidity()&&input.value){current=index(input.value);render();modal.close()}}
- $('.link').onclick=()=>{current=today();render();modal.close()}
+ $('#latest').onclick=()=>selectYear(year)
  $('#entry').onclick=()=>{if(input.reportValidity()&&input.value)openDay(index(input.value))}
 }
 function render(){
@@ -107,19 +172,16 @@ function render(){
  node.setAttribute('aria-label','Ver lembrança de '+date(i))
  node.innerHTML=icon('camera')
  node.onclick=()=>openDay(i)
- map.set(i,node);$('#pins').append(node)
+ map.set(i-first(year),node);$('#pins').append(node)
  }
- $('#summary').textContent=(current+1)+' '+(current?'flores':'flor')+' • Uma para cada dia juntos'
+ const count=current-first(year)+1
+ $('#summary').textContent=count+' '+(count===1?'flor':'flores')+' • '+label(year)
  $('#date span').textContent=date(current)
- $('#next').disabled=current>=today();$('#prev').disabled=!current
- field.show(current+1,map,mode)
+ $('#next').disabled=current>=lastDay(year);$('#prev').disabled=current<=first(year)
+ field.show(count,map,mode,{year,length:first(year+1)-first(year)+1})
  if(mode===2){
- const j=Math.max(...map.keys())
- if(!map.size){
- document.querySelector("#stage").innerHTML='<button class="action">Adicionar lembrança</button>'
- return
- }
- $('#stage').innerHTML='<button class="polaroid">'+thumb(j)+date(j)+'</button>'
+ const j=first(year)+Math.max(...map.keys())
+ $('#stage').innerHTML=!map.size?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
 
  }
  icons()
@@ -128,7 +190,7 @@ $('#prev').onclick=()=>{current--;render()}
 $('#next').onclick=()=>{current++;render()}
 for(const [id,v] of [['plus',.12],['minus',-.12],['reset',0]])$('#'+id).onclick=()=>field.adjust(v)
 let last=today()
-setInterval(()=>{let now=today();if(now!==last){if(current===last)current=now;last=now;render()}},30000)
+setInterval(()=>{let now=today();if(now!==last){if(current===last)current=lastDay(year);last=now;render()}},30000)
 let audio,timer
 $('#sound').onclick=()=>{
  if(audio){clearInterval(timer);audio.close();audio=null}

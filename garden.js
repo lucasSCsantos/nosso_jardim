@@ -56,7 +56,7 @@ function plant(grid,x,z,seed,special){
  })
  }
  if(tulip){
- const color=special?'#f84d78':['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
+ const color=special||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
  grid(5,6,(u,v)=>{
@@ -92,11 +92,10 @@ export function garden(canvas){
  for(let i=positions.length-1;i;i--){
  let k=Math.floor(r()*(i+1));[positions[i],positions[k]]=[positions[k],positions[i]]
  }
- for(let [i,x,z] of [[0,-3,3],[57,2,2],[125,-1,-2],[204,4,-3],[274,-5,-4],[330,5,1],[362,-1,2],[365,1,3],[364,-2,0]]){
+ for(let [i,x,z] of [[57,2,2],[125,-1,-2],[204,4,-3],[274,-5,-4],[330,5,1],[362,-1,2],[364,-2,0],[0,-1,1],[365,1,1]]){
  let k=positions.reduce((b,p,j)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(positions[b][0]-x,positions[b][1]-z)?j:b,0)
  ;[positions[i],positions[k]]=[positions[k],positions[i]]
  }
- for(let i=0;i<380;i++)positions.push([positions[i][0]+.47,positions[i][1]+.42])
  let plants,bud,points=[],mode=0,dx=0,zoom=0,start=0
  function draw(){
  let w=innerWidth,h=innerHeight
@@ -123,16 +122,23 @@ export function garden(canvas){
  renderer.setSize(innerWidth,innerHeight);draw()
  }
  window.addEventListener('resize',resize)
- function show(days,memories,view){
+ function show(days,memories,view,{year,length}){
  mode=view
  for(const obj of [plants,bud])if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}
  points=[]
  const all=batch(),last=batch()
  for(let i=0;i<days;i++){
- let [x,z]=positions[i%positions.length],rand=random(i*91231+5312)
+ const closing=i===length-1,opening=i===0&&year>1
+ // Alternar as extremidades mantém a tulipa na mesma posição nos dois jardins.
+ let slot=i
+ if(i===0)slot=year%2?0:365
+ else if(closing)slot=year%2?365:0
+ else if(i===365)slot=366
+ let [x,z]=positions[slot],rand=random(slot*91231+5312)
  x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
  const node=memories.get(i)
- const point=plant(i===days-1?last.grid:all.grid,x,z,i+1,!!node||i===365)
+ const color=i===0&&year===1?'#fffdf6':opening||closing||node?'#f84d78':null
+ const point=plant(i===days-1?last.grid:all.grid,x,z,slot+1,color)
  if(node)points.unshift({point,node})
  }
  plants=all.mesh();bud=last.mesh();scene.add(plants,bud)

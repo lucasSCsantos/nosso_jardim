@@ -166,6 +166,7 @@ export function garden(canvas){
   draw()
  }
  function frameYear(){
+  camera.zoom=1
   const t=sequence.progress
   const close=T.MathUtils.smoothstep(t,.79,1)
   const wide=T.MathUtils.smoothstep(t,.07,.36)

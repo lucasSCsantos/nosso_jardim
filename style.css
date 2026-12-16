@@ -127,7 +127,7 @@ footer{bottom:4%}.dock{gap:0;padding:4px}
 .aerial h1{font-size:48px}
 .aerial .ornament{display:none}
 .aerial p{font-size:14px;margin-top:5px}
-.aerial #garden{mask-image:linear-gradient(transparent 0%,black 24%,black 84%,transparent)}
+.aerial:not(.playing) #garden{mask-image:linear-gradient(transparent 0%,black 24%,black 84%,transparent)}
 .aerial #hint{color:#223723;background:#fffcf1df;text-shadow:none;padding:5px;width:fit-content;margin:0 auto 8px;border-radius:20px}
 @media(max-width:720px){.aerial main{top:13%}}
 @media(max-width:410px){.proto-picker{white-space:nowrap}}

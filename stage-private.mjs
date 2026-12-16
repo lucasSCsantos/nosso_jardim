@@ -1,0 +1,11 @@
+import {cp,mkdir,readFile,writeFile} from 'node:fs/promises'
+const target='qa/site-privado'
+await mkdir(target+'/.openai',{recursive:true})
+await cp('hosting-private.json',target+'/.openai/hosting.json')
+await writeFile(target+'/.gitignore','node_modules/\ndist/\nprivate-client/\n')
+for(const file of ['public','garden.js','main.js','visit.js','index.html','picker.js','picker.html','picker.css','polaroid.js','sky.js','style.css','vite.config.js','package-lock.json','build-private.mjs','private-worker.js']){
+ await cp(file,target+'/'+file,{recursive:true})
+}
+const pkg=JSON.parse(await readFile('package.json','utf8'))
+pkg.scripts={build:'node build-private.mjs'}
+await writeFile(target+'/package.json',JSON.stringify(pkg,null,2)+'\n')

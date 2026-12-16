@@ -70,7 +70,8 @@ function visibleEntries(){
 const visibleDays=()=>visibleEntries().filter(item=>item.year===year).map(item=>item.i)
 const latestMemory=()=>Math.max(...visibleDays().filter(i=>i<=current))
 for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
-const db=await new Promise((resolve,reject)=>{
+const hosted=import.meta.env.MODE==='private'
+const db=hosted?null:await new Promise((resolve,reject)=>{
  const req=indexedDB.open('nosso-jardim',1)
  req.onupgradeneeded=()=>req.result.createObjectStore('fotos')
  req.onsuccess=()=>resolve(req.result)
@@ -82,6 +83,22 @@ function add(item){
  old?.urls?.forEach(url=>URL.revokeObjectURL(url))
  memories.set(id,{...item,urls:item.files.map(file=>URL.createObjectURL(file))})
 }
+let loading=false
+async function syncPrivate(){
+ if(loading)return
+ loading=true
+ try{
+  const response=await fetch('/api/memories',{cache:'no-store'})
+  if(!response.ok)throw new Error()
+  const items=await response.json()
+  for(const item of items)memories.set(key(item.year,item.i),item)
+  $('#syncError').hidden=true
+ }catch{
+  $('#syncError').hidden=false
+ }finally{loading=false}
+}
+if(hosted)await syncPrivate()
+else{
 const req=db.transaction('fotos').objectStore('fotos').getAll()
 await new Promise(resolve=>req.onsuccess=()=>{
  for(const item of req.result){
@@ -95,6 +112,7 @@ await new Promise(resolve=>req.onsuccess=()=>{
  }
  resolve()
 })
+}
 let opened=Math.min(Number(localStorage.opened)||1,availableYear())
 let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
@@ -257,19 +275,51 @@ function edit(i){
  const input=$('input'),files=$('input[type=file]'),note=$('textarea')
  function sync(){
  let m=memory(index(input.value))
- note.value=m?.files?m.text:''
- $('form small').textContent=m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
+ note.value=m&&!m.demo?m.text:''
+ $('form small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
  sync();input.onchange=sync
- $('form').onsubmit=e=>{
+ $('form').onsubmit=async e=>{
  e.preventDefault()
  const j=index(input.value),previous=memory(j)
  const text=note.value,photos=[...files.files]
- if(!previous?.files?.length&&!photos.length&&!text.trim()){
+ if(!previous?.urls?.length&&!photos.length&&!text.trim()){
   $('form small').textContent='Escolha uma foto ou escreva um bilhete.'
   return
  }
  const owner=year
+ const form=e.currentTarget
+ form.querySelector('button').disabled=true
+ function saved(item){
+  if(hosted)memories.set(key(owner,j),item)
+  else add(item)
+  const preview=year===owner&&modal.open&&form.isConnected
+  if(preview)current=Math.max(current,j)
+  if($('#replay'))return
+  render()
+  if(preview)openDay(j,{preview:true})
+ }
+ function failed(message){
+  form.querySelector('button').disabled=false
+  form.querySelector('small').textContent=message
+ }
+ if(hosted){
+  const body=new FormData()
+  body.set('year',owner)
+  body.set('i',j)
+  body.set('text',text)
+  body.set('revision',previous?.revision||'')
+  for(const file of photos)body.append('photos',file)
+  try{
+   const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':'1'},body})
+   if(response.status===409)return failed('O jardim mudou em outro aparelho. Copie seu bilhete e recarregue antes de tentar novamente.')
+   if(response.status===413)return failed('Envie menos de 24 MB por vez.')
+   if(response.status===400)return failed('Use até 12 mil caracteres e fotos JPG, PNG, WebP, GIF ou AVIF.')
+   if(!response.ok)throw new Error()
+   saved(await response.json())
+  }catch{failed('Não foi possível confirmar a gravação. Confira a conexão e reabra o álbum.')}
+  return
+ }
  const tx=db.transaction('fotos','readwrite')
  const store=tx.objectStore('fotos')
  const request=store.get([owner,j])
@@ -284,20 +334,8 @@ function edit(i){
   if(old?.legacy)store.delete(j)
   store.put(item,[owner,j])
  }
- const form=e.currentTarget
- form.querySelector('button').disabled=true
- tx.oncomplete=()=>{
-  add(item)
-  const preview=year===owner&&modal.open&&form.isConnected
-  if(preview)current=Math.max(current,j)
-  if($('#replay'))return
-  render()
-  if(preview)openDay(j,{preview:true})
- }
- tx.onabort=()=>{
-  form.querySelector('button').disabled=false
-  form.querySelector('small').textContent='Falha ao salvar. Confira o espaço disponível.'
- }
+ tx.oncomplete=()=>saved(item)
+ tx.onabort=()=>failed('Falha ao salvar. Confira o espaço disponível.')
  }
 }
 function album(){
@@ -324,7 +362,14 @@ function album(){
  }
  icons()
 }
-$('#album').onclick=album
+$('#album').onclick=async()=>{
+ if(hosted){
+  await syncPrivate()
+  if(modal.open||$('#replay'))return
+  render()
+ }
+ album()
+}
 function refreshCalendar(){
  const nav=$('dialog[open] nav')
  if(!nav)return
@@ -423,6 +468,11 @@ setInterval(refreshTime,1000)
 document.addEventListener('visibilitychange',refreshTime)
 window.addEventListener('pageshow',refreshTime)
 window.addEventListener('focus',refreshTime)
+if(hosted)window.addEventListener('focus',async()=>{
+ if(modal.open||$('#replay'))return
+ await syncPrivate()
+ if(!modal.open&&!$('#replay'))render()
+})
 let audio,timer
 $('#sound').onclick=()=>{
  if(audio){clearInterval(timer);audio.close();audio=null}

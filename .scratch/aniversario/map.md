@@ -7,3 +7,4 @@
 - [05 — Ver do início](issues/05-timelapse.md) concluído. O primeiro ano floresce em 20 segundos até a dourada ao pôr do sol. É possível rever pelo calendário.
 - [06 — Carta e passagem de ano](issues/06-carta.md) concluído. A dourada de encerramento abre a carta e dá acesso às fotos e ao próximo jardim. O texto é provisório.
 - [07 — Novidades no álbum](issues/07-novidades.md) concluído. Avisos locais por gravação, com leitura independente por jardim e data.
+- [08 — Avisos entre aparelhos](issues/08-avisos-celular.md) em andamento. A sincronização privada passou no emulador. Faltam validar o ambiente publicado, integrar os avisos e testar em dois aparelhos físicos.

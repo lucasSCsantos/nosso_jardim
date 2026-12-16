@@ -8,6 +8,7 @@ import picker from './picker.html?raw'
 import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2} from 'lucide'
 import {paint} from './sky'
 import {garden} from './garden'
+import {polaroid} from './polaroid'
 const $=q=>document.querySelector(q)
 const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
@@ -86,9 +87,14 @@ let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
 let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
-let returnFocus
-function closePopup(){
+let returnFocus,releasePrint
+function clearPrint(){
+ releasePrint?.()
+ releasePrint=null
  field.restore()
+}
+function closePopup(){
+ clearPrint()
  modal.close()
  if(returnFocus){
   const marker=document.getElementById(returnFocus)
@@ -99,7 +105,7 @@ function closePopup(){
 }
 modal.oncancel=e=>{e.preventDefault();closePopup()}
 function popup(html,photo=false){
- if(!photo)field.restore()
+ clearPrint()
  modal.onkeydown=null
  modal.classList.toggle('print',photo)
  modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
@@ -124,12 +130,17 @@ function openDay(i){
  if(!item||(!examples&&item.demo))return edit(i)
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
- const frame='<figure>'+thumb(item)+'<figcaption><time datetime="'+iso(i)+'">'+date(i)+'</time></figcaption></figure>'
- popup((photo?frame+controls:'<h2>'+date(i)+'</h2>')+'<small>'+label(year)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote><button class="action">'+(item.demo?'Usar minhas fotos':'Editar lembrança')+'</button>',photo)
+ const note='<small>'+label(year)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
+ const frame='<figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time>'+note+'</div></figure>'
+ const editButton=item.demo?'':'<button class="action">Editar lembrança</button>'
+ popup((photo?frame+controls:'<h2>'+date(i)+'</h2>'+note)+editButton,photo)
  $('blockquote').textContent=item.text
- if(photo)field.highlight(i-first(year))
  if(controls)browsePhotos(item.urls)
- $('.action').onclick=()=>edit(i)
+ if(photo){
+  field.highlight(i-first(year))
+  releasePrint=polaroid($('dialog figure'))
+ }
+ if(!item.demo)$('dialog .action').onclick=()=>edit(i)
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')

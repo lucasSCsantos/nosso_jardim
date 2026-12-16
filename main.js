@@ -53,6 +53,16 @@ const memories=new Map()
 let examples=localStorage.examples!=="off"
 const key=(year,i)=>year+':'+i
 const memory=i=>memories.get(key(year,i))
+const readKey=item=>'read:'+key(item.year,item.i)
+const unread=item=>item.updates?Math.max(0,item.updates-Number(localStorage.getItem(readKey(item)))):0
+const newsLabel=count=>count===1?'1 novidade':count+' novidades'
+function refreshNews(){
+ const total=visibleEntries().reduce((sum,item)=>sum+unread(item),0)
+ const badge=$('#news')
+ badge.hidden=!total
+ badge.textContent=total>99?'99+':total||''
+ badge.setAttribute('aria-label',newsLabel(total))
+}
 function visibleEntries(){
  const now=today()
  return [...memories.values()].filter(item=>item.year<=opened&&item.i<=now&&(examples||!item.demo))
@@ -172,7 +182,7 @@ function openLetter(owner,exit){
  popup('<article class="letter"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article>'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button>')
  if(photos)$('#letterPhotos').onclick=()=>{
   returnToLetter=()=>openLetter(owner,exit)
-  openDay(anniversary,owner)
+  openDay(anniversary,{letterOwner:owner})
  }
  $('#nextGarden').onclick=()=>{
   returnFocus=null
@@ -180,7 +190,7 @@ function openLetter(owner,exit){
   selectYear(next)
  }
 }
-function openDay(i,letterOwner){
+function openDay(i,{letterOwner,preview=false}={}){
  const owner=letterOwner??year
  const item=memories.get(key(owner,i))
  if(!item||(!examples&&item.demo))return edit(i)
@@ -198,6 +208,10 @@ function openDay(i,letterOwner){
   releasePrint=polaroid($('dialog figure'))
  }
  if(editButton)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
+ if(!preview&&unread(item)){
+  localStorage.setItem(readKey(item),item.updates)
+  refreshNews()
+ }
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')
@@ -246,17 +260,40 @@ function edit(i){
  $('form').onsubmit=e=>{
  e.preventDefault()
  const j=index(input.value),previous=memory(j)
- const item={year,i:j,text:note.value,files:[...(previous?.files||[]),...files.files]}
- if(!item.files.length&&!item.text.trim()){
+ const text=note.value,photos=[...files.files]
+ if(!previous?.files?.length&&!photos.length&&!text.trim()){
   $('form small').textContent='Escolha uma foto ou escreva um bilhete.'
   return
  }
- let tx=db.transaction('fotos','readwrite')
+ const owner=year
+ const tx=db.transaction('fotos','readwrite')
  const store=tx.objectStore('fotos')
- if(previous?.legacy)store.delete(j)
- store.put(item,[year,j])
- tx.oncomplete=()=>{add(item);current=Math.max(current,j);render();openDay(j)}
- tx.onabort=()=>$('form small').textContent='Falha ao salvar. Confira o espaço disponível.'
+ const request=store.get([owner,j])
+ let item
+ request.onsuccess=()=>{
+  const old=request.result??(previous?.legacy?previous:null)
+  const hadNote=old?.hadNote??Boolean(old?.text?.trim())
+  const hasNote=Boolean(text.trim())
+  const fresh=photos.length>0||(!hadNote&&hasNote)
+  item={year:owner,i:j,text,files:[...(old?.files||[]),...photos],
+   hadNote:hadNote||hasNote,updates:(old?.updates||0)+Number(fresh)}
+  if(old?.legacy)store.delete(j)
+  store.put(item,[owner,j])
+ }
+ const form=e.currentTarget
+ form.querySelector('button').disabled=true
+ tx.oncomplete=()=>{
+  add(item)
+  const preview=year===owner&&modal.open&&form.isConnected
+  if(preview)current=Math.max(current,j)
+  if($('#replay'))return
+  render()
+  if(preview)openDay(j,{preview:true})
+ }
+ tx.onabort=()=>{
+  form.querySelector('button').disabled=false
+  form.querySelector('small').textContent='Falha ao salvar. Confira o espaço disponível.'
+ }
  }
 }
 function album(){
@@ -268,10 +305,13 @@ function album(){
  localStorage.examples=examples?"on":"off"
  render();album()
  }
- for(const item of visibleEntries().sort((a,b)=>b.i-a.i||b.year-a.year)){
+ const entries=visibleEntries().map(item=>({item,count:unread(item)}))
+ entries.sort((a,b)=>(b.count>0)-(a.count>0)||b.item.i-a.item.i||b.item.year-a.item.year)
+ for(const {item,count} of entries){
  const {i}=item
  let btn=document.createElement('button')
  btn.innerHTML=thumb(item)+'<span>'+label(item.year)+' · '+date(i)+(item.demo?' · Exemplo':'')+'</span>'
+ if(count)btn.querySelector('span').insertAdjacentHTML('beforeend','<strong>'+newsLabel(count)+'</strong>')
  btn.onclick=()=>{
   if(item.year!==year)selectYear(item.year)
   openDay(i)
@@ -324,6 +364,7 @@ $('#date').onclick=()=>{
  }
 }
 function render(){
+ refreshNews()
  document.body.classList.toggle('aerial',mode===1)
  const map=new Map()
  $('#pins').replaceChildren()

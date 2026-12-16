@@ -207,11 +207,91 @@ function photoWidths(page){
   return img.naturalWidth
  })))
 }
+async function checkNews(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ page.setDefaultTimeout(8000)
+ await page.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
+ await page.goto('http://localhost:4173/?ensaio=preparar')
+ const album=page.locator('#album')
+ const close=()=>page.locator('.close').click()
+ const button=name=>page.getByRole('button',{name,exact:true})
+ async function compose(text,photos=[]){
+  await album.click()
+  await button('Adicionar lembrança').click()
+  await page.locator('textarea').fill(text)
+  if(photos.length)await page.locator('input[type=file]').setInputFiles(photos)
+ }
+ async function save(){
+  await button('Guardar no jardim').click()
+  await page.locator('blockquote').waitFor()
+  await close()
+ }
+ await compose('Primeiro bilhete',['public/192.png','public/512.png'])
+ await save()
+ await album.getByLabel('1 novidade',{exact:true}).waitFor()
+ await page.reload()
+ await album.click()
+ const entry=page.locator('section button').filter({hasText:'1º jardim · 19 de dezembro de 2026'})
+ await entry.getByText('1 novidade',{exact:true}).waitFor()
+ await entry.click()
+ await close()
+ assert.equal(await album.innerText(),'Álbum')
+ await compose('Correção')
+ await save()
+ await compose('Cancelado',['public/192.png'])
+ await close()
+ assert.equal(await album.innerText(),'Álbum')
+ await compose('Sem espaço',['public/512.png'])
+ // Cancele somente a próxima escrita do navegador, antes de confirmar a transação.
+ await page.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put=function(...args){
+   IDBObjectStore.prototype.put=put
+   const request=put.apply(this,args)
+   this.transaction.abort()
+   return request
+  }
+ })
+ await button('Guardar no jardim').click()
+ await page.getByText(/Falha ao salvar/).waitFor()
+ await close()
+ assert.equal(await album.innerText(),'Álbum')
+ await compose('Correção',['public/192.png'])
+ await save()
+ await compose('Correção',['public/512.png'])
+ await save()
+ await album.getByLabel('2 novidades').waitFor()
+ await page.locator('#date').click()
+ await button('Abrir 2º jardim').click()
+ await compose('Abertura')
+ await save()
+ await page.context().setOffline(true)
+ await page.reload()
+ await album.getByLabel('3 novidades').waitFor()
+ await page.screenshot({path:'qa/novidades.png'})
+ await album.click()
+ await entry.getByText('2 novidades').waitFor()
+ await page.screenshot({path:'qa/album-novidades.png',animations:'disabled'})
+ await entry.click()
+ await close()
+ await page.reload()
+ await album.getByLabel('1 novidade',{exact:true}).waitFor()
+ await album.click()
+ const opening=page.locator('section button').filter({hasText:'2º jardim · 19 de dezembro de 2026'})
+ await opening.getByText('1 novidade').waitFor()
+ await opening.click()
+ assert.equal(await page.locator('blockquote').innerText(),'Abertura')
+ await close()
+ assert.equal(await album.innerText(),'Álbum')
+ await page.close()
+ console.log('novidades OK')
+}
 fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-await checkReplay(b)
-if(!process.argv.includes('--replay')){
+if(!process.argv.includes('--replay'))await checkNews(b)
+if(!process.argv.includes('--news'))await checkReplay(b)
+if(!process.argv.includes('--replay')&&!process.argv.includes('--news')){
 await checkVisit(b)
 await checkGrowth(b)
 const p=await b.newPage()

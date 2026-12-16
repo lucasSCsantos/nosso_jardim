@@ -1,6 +1,6 @@
 # Nosso Jardim — retomada em outro computador
 
-**16/12/2026 · Próximo passo sugerido — item 07, Novidades.** O andamento dos itens 01 a 06 está em `.scratch/aniversario/map.md`. Este registro reúne decisões das três conversas que ajudam a interpretar o protótipo e continuar sem o histórico local.
+**16/12/2026 · Próximo passo sugerido — preparar publicação privada e sincronização para o item 08.** O andamento dos itens 01 a 07 está em `.scratch/aniversario/map.md`. Este registro reúne decisões das três conversas que ajudam a interpretar o protótipo e continuar sem o histórico local.
 
 ## 1. Prototipar jardim 3D de flores
 

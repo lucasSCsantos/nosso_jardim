@@ -70,17 +70,18 @@ export function playYear(field,days,date,finish){
  const time=panel.querySelector('time')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const duration=20000
+ const firstHold=1800,bloomDuration=2600,bloomStart=duration-bloomDuration
  let elapsed,started,frame,paused
  document.body.classList.add('playing')
  field.beginYear(days)
  function show(){
   // Uma pausa na primeira flor e uma aproximação final da dourada.
-  const phase=Math.max(0,Math.min(1,(elapsed-1400)/16600))
+  const phase=Math.max(0,Math.min(1,(elapsed-firstHold)/(bloomStart-firstHold)))
   const index=Math.floor(phase*(days-1))
   const sunset=Math.max(0,(elapsed-13000)/7000)
   panel.style.setProperty('--sunset',sunset)
   time.textContent=date(index)
-  field.reveal(index,elapsed/duration)
+  field.reveal(index,elapsed/duration,Math.max(0,(elapsed-bloomStart)/bloomDuration))
  }
  function end(){
   cancelAnimationFrame(frame)

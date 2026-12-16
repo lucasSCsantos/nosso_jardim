@@ -7,7 +7,7 @@ function batch(){
  let base=p.length/3
  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
  let [x,y,z,col,b]=fn(i/n,j/m)
- let c=colors[col]??=new T.Color(col)
+ let c=col.isColor?col:(colors[col]??=new T.Color(col))
  p.push(x,y,z);rgb.push(c.r*b,c.g*b,c.b*b)
  let k=base+j*(n+1)+i
  if(i*j)idx.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
@@ -19,7 +19,7 @@ function batch(){
  g.setIndex(idx)
  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  }
- return {grid,mesh,get vertexCount(){return p.length/3},get indexCount(){return idx.length}}
+ return {grid,mesh,positions:p,get vertexCount(){return p.length/3},get indexCount(){return idx.length}}
 }
 const path=z=>1.45*sin(z*.62-.45)
 const ground=(x,z)=>.13*sin(x*.98+z*.4)+.12*cos(z*1.4-x*.38)+.022*x*x
@@ -45,28 +45,16 @@ function land(){
 }
 function anniversaryGlow(){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=256
+ canvas.width=canvas.height=1024
  const ctx=canvas.getContext('2d')
- ctx.translate(128,128)
- const halo=ctx.createRadialGradient(0,0,0,0,0,128)
- halo.addColorStop(0,'#fffde8')
- halo.addColorStop(.35,'#ffe675d9')
- halo.addColorStop(.65,'#ffb72f59')
- halo.addColorStop(1,'#ffb72f00')
+ const halo=ctx.createRadialGradient(512,512,0,512,512,512)
+ halo.addColorStop(0,'#fff7caee')
+ halo.addColorStop(.22,'#ffe59da6')
+ halo.addColorStop(.42,'#ffca604d')
+ halo.addColorStop(.7,'#ffb33c12')
+ halo.addColorStop(1,'#ffb33c00')
  ctx.fillStyle=halo
- ctx.fillRect(-128,-128,256,256)
- ctx.fillStyle='#fffde2'
- ctx.shadowColor='#ffb527'
- ctx.shadowBlur=8
- for(const [x,y,r] of [[-65,-33,14],[59,-61,17],[76,20,9],[-54,51,8],[-25,-79,6],[36,65,5],[-85,3,4]]){
-  ctx.beginPath()
-  ctx.moveTo(x,y-r)
-  ctx.quadraticCurveTo(x,y,x+r*.7,y)
-  ctx.quadraticCurveTo(x,y,x,y+r)
-  ctx.quadraticCurveTo(x,y,x-r*.7,y)
-  ctx.quadraticCurveTo(x,y,x,y-r)
-  ctx.fill()
- }
+ ctx.fillRect(0,0,1024,1024)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
  return new T.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false})
@@ -76,15 +64,19 @@ function petalRadius(radius,v,growth){
  return closed+(radius-closed)*growth
 }
 function goldenTulip(grid,x,y,z,seed,growth){
- for(let i=0;i<10;i++){
-  const outer=i<5,angle=seed+i*PI*2/5+(outer?0:PI/5)
-  grid(16,16,(u,v)=>{
-   const arch=sin(PI*u),t=angle+(u-.5)*1.85
-   const radius=petalRadius(.035+(.29-.065*arch)*sin(v*2.65)+(outer?.21:.03)*v**4,v,growth)
-   const height=v*(.3+growth*((outer?.08:.22)+.17*arch**2))
-   const rim=v===1||u===0||u===1
-   const color=rim?'#fff5b0':v<.25?'#dc720c':v<.65?'#ffad0a':'#ffdb48'
-   const light=rim?1.3:.52+.32*v+.35*arch+.48*Math.cos(8*u+angle)**8
+ const amber=new T.Color('#b65210'),gold=new T.Color('#ffb226')
+ const honey=new T.Color('#ffe990'),rim=new T.Color('#fff7cd')
+ for(let i=0;i<6;i++){
+  const outer=i<3,angle=seed+.82+i*PI*2/3+(outer?0:PI/3)
+  grid(40,32,(u,v)=>{
+   const arch=sin(PI*u),t=angle+(u-.5)*(2.48-.55*v**3)
+   const curve=(outer?.295:.235)*sin(v*2.35)+.025
+   const radius=petalRadius(curve+(outer?.095:.012)*v**5+.014*arch*sin(PI*v),v,growth)
+   const height=v*(.3+growth*((outer?.13:.23)+.15*arch+.024*sin(i*4+u*5)))
+   const color=amber.clone().lerp(gold,T.MathUtils.smoothstep(v,0,.62))
+   const sheen=Math.exp(-((u-.36-.09*v)**2)/.009)*sin(PI*v)
+   color.lerp(honey,v**2).lerp(rim,.8*v**24+.18*(1-arch)**6+.38*sheen)
+   const light=.46+.42*arch+.12*cos(t-1)+.06*sin(26*u+i)*sin(PI*v)+.22*v+.18*sheen
    return [x+cos(t)*radius,y+height,z+sin(t)*radius,color,light]
   })
  }
@@ -159,9 +151,10 @@ export function garden(canvas){
   viewState={days,memories:new Map(),view:0,calendar:{year:1,length:days}}
   rebuild(days-1)
  }
- function reveal(index,fraction){
+ function reveal(index,fraction,bloom){
   plants.geometry.setDrawRange(0,sequence.ends[index])
-  selected.mesh.visible=index===selected.index
+  selected.mesh.visible=bloom>0
+  sequence.bloom=bloom
   sequence.progress=fraction
   draw()
  }
@@ -171,10 +164,17 @@ export function garden(canvas){
   const close=T.MathUtils.smoothstep(t,.79,1)
   const wide=T.MathUtils.smoothstep(t,.07,.36)
   const {mesh,base,center}=selected
-  const scale=1+close*1.15
+  const rise=T.MathUtils.smoothstep(sequence.bloom,0,.58)
+  const open=T.MathUtils.smoothstep(sequence.bloom,.32,1)
+  const fullScale=1+close*.97
+  const scale=fullScale*rise
+  mesh.morphTargetInfluences[0]=1-open
+  sequence.glow.position.lerpVectors(sequence.budLight,sequence.fullLight,open)
+  sequence.glow.scale.setScalar(1.86*(.5+.5*open))
+  glowMaterial.opacity=T.MathUtils.smoothstep(sequence.bloom,.15,.95)
   mesh.scale.setScalar(scale)
   mesh.position.copy(base).multiplyScalar(1-scale)
-  const target=center.clone().multiplyScalar(scale).add(mesh.position)
+  const target=center.clone().multiplyScalar(fullScale).addScaledVector(base,1-fullScale)
   camera.position.set(-1+wide,2.3+wide*3,5+wide*6)
   camera.position.lerp(target.clone().add(new T.Vector3(0,.8,5.4)),close)
   camera.lookAt(new T.Vector3(-1+wide,1.15,0).lerp(target,close))
@@ -227,6 +227,7 @@ export function garden(canvas){
  viewState={days,memories,view,calendar}
  if(sequence){
   sequence=null
+  glowMaterial.opacity=1
   camera.rotation.set(0,0,0)
   return rebuild()
  }
@@ -270,6 +271,16 @@ export function garden(canvas){
  if(sequence)sequence.ends.push(all.indexCount)
  if(i===index){
   const mesh=flower.mesh()
+  if(sequence){
+   // O botão compartilha os vértices da flor aberta. A GPU interpola as duas formas.
+   const bud=batch()
+   sequence.glow=glow
+   sequence.fullLight=glow.position.clone()
+   plant(bud.grid,x,z,slot+1,color,glow,0)
+   sequence.budLight=glow.position.clone()
+   mesh.geometry.morphAttributes.position=[new T.Float32BufferAttribute(bud.positions,3)]
+   mesh.updateMorphTargets()
+  }
   if(glow)mesh.add(glow)
   scene.add(mesh)
   const center=point.clone()
@@ -282,6 +293,7 @@ export function garden(canvas){
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
  if(sequence){
+  sequence.bloom=0
   plants.geometry.setDrawRange(0,sequence.ends[0])
   selected.mesh.visible=false
  }

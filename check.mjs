@@ -1,6 +1,18 @@
 import {chromium} from 'playwright'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+async function checkPrintFits(page){
+ const dialog=page.locator('dialog')
+ const fits=await dialog.evaluate(el=>{
+  const rect=el.getBoundingClientRect()
+  const controls=[...el.querySelectorAll('button,figure,time')]
+  return el.clientHeight===el.scrollHeight&&el.clientWidth===el.scrollWidth&&controls.every(node=>{
+   const box=node.getBoundingClientRect()
+   return box.top>=rect.top-1&&box.bottom<=rect.bottom+1&&box.left>=rect.left-1&&box.right<=rect.right+1
+  })
+ })
+ assert.ok(fits,'A Polaroid e os controles cabem na tela sem rolagem')
+}
 async function checkGrowth(browser){
  const page=await browser.newPage({timezoneId:'Asia/Tokyo',viewport:{width:390,height:844},reducedMotion:'reduce'})
  const at=time=>page.clock.setFixedTime(new Date('2026-12-16T'+time+':00-03:00'))
@@ -85,6 +97,7 @@ await print.locator('canvas').waitFor()
 await p.mouse.move(1,1)
 await p.waitForTimeout(650)
 const still=await print.screenshot()
+await checkPrintFits(p)
 await print.hover({position:{x:42,y:60}})
 await p.waitForTimeout(550)
 assert.ok(!still.equals(await print.screenshot()),'A Polaroid se inclina com o ponteiro')
@@ -93,6 +106,12 @@ await p.mouse.move(1,1)
 await p.waitForTimeout(700)
 assert.ok(still.equals(await print.screenshot()),'A Polaroid retorna ao repouso')
 await p.locator('.close').click()
+await p.waitForFunction(()=>{
+ const dialog=document.querySelector('dialog')
+ const opacity=Number(getComputedStyle(dialog).opacity)
+ return dialog.open&&opacity>0&&opacity<1
+},{},{timeout:2000})
+await print.waitFor({state:'hidden'})
 await p.locator('#prev').click()
 await p.locator('#next').click()
 await p.locator('#plus').click()
@@ -138,7 +157,15 @@ await p.mouse.move(photo.x+photo.width-20,photo.y+60,{steps:5})
 await p.mouse.up()
 assert.deepEqual(await photoWidths(p),[192])
 await p.screenshot({path:'qa/polaroid-mobile.png',animations:'disabled'})
+await checkPrintFits(p)
+for(const [width,height] of [[320,568],[844,390],[1366,640]]){
+ await p.setViewportSize({width,height})
+ await checkPrintFits(p)
+ await p.screenshot({path:'qa/polaroid-'+width+'.png'})
+}
 await p.locator('.close').click()
+await print.waitFor({state:'hidden'})
+await p.setViewportSize({width:390,height:844})
 await p.emulateMedia({reducedMotion:'reduce'})
 const pin=p.locator('#pins button:visible').first()
 await p.locator('#plus').click()
@@ -175,6 +202,7 @@ await print.hover({position:{x:42,y:60}})
 await p.waitForTimeout(250)
 assert.ok(reduced.equals(await print.screenshot()),'Movimento reduzido desativa a inclinação')
 await p.screenshot({path:'qa/polaroid-desktop.png'})
+await checkPrintFits(p)
 await p.clock.setFixedTime(new Date('2026-12-16T16:00:00Z'))
 await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
 await p.locator('.close').click()

@@ -43,30 +43,38 @@ dialog::backdrop{background:#14271870;backdrop-filter:blur(5px)}
 h2{font-size:31px;margin:8px 10px 23px}
 blockquote{font-size:26px;margin:20px 4px;line-height:1.15;letter-spacing:-.02em;white-space:pre-wrap;overflow-wrap:anywhere}
 dialog img,.polaroid img{width:100%;max-height:45vh;object-fit:contain;border-radius:10px}
-dialog.print{width:min(95vw,452px);max-height:98dvh;margin:auto 10vw auto auto;background:transparent;padding:36px 38px 26px;overflow-x:hidden}
+dialog.print{width:min(95vw,452px);max-height:98dvh;margin:auto 10vw auto auto;background:transparent;padding:34px 38px;overflow:clip}
+dialog.print[open]{display:flex;flex-direction:column;animation:none;opacity:var(--reveal,1);transform:translateY(calc((1 - var(--reveal,1))*16px))}
 .print::backdrop{background:#16241024;backdrop-filter:none}
 body:has(dialog.print[open]) :is(header,aside,footer,main,#stage,#pins,.proto-picker){visibility:hidden}
 .print .close{z-index:1;background:#fff;box-shadow:0 2px 10px #23271333;top:9px;right:13px}
-.print figure{margin:0;position:relative;isolation:isolate}
+.print figure{margin:0;position:relative;isolation:isolate;display:flex;min-height:0}
 .print figure:not(.lit){background:#fff}
-.print canvas{position:absolute;inset:-32px;pointer-events:none;filter:drop-shadow(2px 10px 10px #1f241c50) drop-shadow(0 2px 2px #38291430)}
-.print .copy{position:relative;padding:16px 16px 20px}
+.print canvas{position:absolute;inset:-32px;width:calc(100% + 64px);height:calc(100% + 64px);pointer-events:none;filter:drop-shadow(2px 10px 10px #1f241c50) drop-shadow(0 2px 2px #38291430)}
+.print .copy{position:relative;padding:16px 16px 20px;width:100%;display:flex;flex-direction:column;min-height:0}
 .print .lit img{opacity:0}
-.print img{display:block;height:min(38dvh,338px);border-radius:0;background:#f5f3ec;touch-action:pan-y;user-select:none}
+.print img{display:block;height:min(38dvh,338px);min-height:0;border-radius:0;background:#f5f3ec;touch-action:pan-y;user-select:none}
 .print img.sample{height:auto;max-height:32dvh}
 .print time{display:block;font:600 clamp(23px,3.7dvh,30px)/1.15 'Caveat',cursive;padding:12px 0 5px;color:#374735}
 .print small{color:#77755f}
-.print blockquote{font-size:23px;margin:12px 8px 0;max-height:16dvh;overflow:auto}
+.print blockquote{font-size:23px;margin:12px 8px 0;max-height:16dvh;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
 .print blockquote:empty{display:none}
-.print .action,.sequence{position:relative;margin:24px auto 0;box-shadow:0 4px 16px #20241030}
+.print .action,.sequence{position:relative;flex:none;margin:24px auto 0;box-shadow:0 4px 16px #20241030}
 .print .sequence+.action{margin-top:8px}
 .sequence{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;width:fit-content;border-radius:28px;background:#fffcf1}
 @media(max-width:760px) and (orientation:portrait){
- dialog.print{margin:auto auto 0;max-height:76dvh;width:min(100vw,422px);padding:30px 28px 18px}
+ dialog.print{margin:auto auto 0;max-height:76dvh;width:min(100vw,422px);padding:32px}
  .print img{height:min(29dvh,310px)}
 }
 @media(orientation:landscape) and (max-width:980px){
  dialog.print{width:min(59vw,440px);margin-right:1vw}
+}
+@media(max-height:600px){
+ .print .copy{padding:10px}
+ .print blockquote{font-size:18px;margin-top:4px;max-height:12dvh}
+ .print time{font-size:20px;padding:4px 0 0}
+ .print small{font-size:11px}
+ .print .action,.print .sequence{margin-top:12px}
 }
 .action{background:#446147;color:white;padding:0 23px;margin:12px auto}
 .action:hover{background:#334e37}

@@ -87,15 +87,41 @@ let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
 let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
-let returnFocus,releasePrint
+let returnFocus,releasePrint,photoIndex,photoFrame,closing=false
+let photoProgress=0
+function animatePhoto(target){
+ cancelAnimationFrame(photoFrame)
+ const from=photoProgress
+ const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:460*Math.abs(target-from)
+ const start=performance.now()
+ function advance(now){
+  const t=duration?Math.min(1,Math.max(0,now-start)/duration):1
+  photoProgress=from+(target-from)*t*t*(3-2*t)
+  field.highlight(photoIndex,photoProgress)
+  modal.style.setProperty('--reveal',photoProgress)
+  if(t<1)photoFrame=requestAnimationFrame(advance)
+  else if(target===0)finishClose()
+ }
+ advance(start)
+}
 function clearPrint(){
+ cancelAnimationFrame(photoFrame)
+ photoProgress=0
+ closing=false
+ modal.style.removeProperty('--reveal')
  releasePrint?.()
  releasePrint=null
  field.restore()
 }
 function closePopup(){
- clearPrint()
+ if(closing)return
+ if(!releasePrint)return finishClose()
+ closing=true
+ animatePhoto(0)
+}
+function finishClose(){
  modal.close()
+ clearPrint()
  if(returnFocus){
   const marker=document.getElementById(returnFocus)
   const target=marker&&!marker.hidden?marker:$('#garden')
@@ -137,10 +163,11 @@ function openDay(i){
  $('blockquote').textContent=item.text
  if(controls)browsePhotos(item.urls)
  if(photo){
-  field.highlight(i-first(year))
+  photoIndex=i-first(year)
+  animatePhoto(1)
   releasePrint=polaroid($('dialog figure'))
  }
- if(!item.demo)$('dialog .action').onclick=()=>edit(i)
+ if(!item.demo)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')

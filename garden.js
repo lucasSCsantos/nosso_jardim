@@ -152,7 +152,7 @@ export function garden(canvas){
  ;[positions[i],positions[k]]=[positions[k],positions[i]]
  }
  let plants,points=[],mode=0,dx=0,zoom=0
- let selected,progress=0,frame,viewState
+ let selected,progress=0,viewState
  function frameFlower(){
   const {mesh,base,center}=selected
   const scale=1+progress*1.5
@@ -249,22 +249,12 @@ export function garden(canvas){
  scene.add(plants)
  resize()
  }
- function highlight(index){
- cancelAnimationFrame(frame)
- progress=matchMedia('(prefers-reduced-motion: reduce)').matches?1:0
- rebuild(index)
- if(progress===1)return
- const start=performance.now()
- function advance(now){
-  const t=T.MathUtils.clamp((now-start)/460,0,1)
-  progress=1-(1-t)**3
-  draw()
-  if(t<1)frame=requestAnimationFrame(advance)
- }
- frame=requestAnimationFrame(advance)
+ function highlight(index,amount){
+ progress=amount
+ if(selected?.index!==index)rebuild(index)
+ else draw()
  }
  function restore(){
- cancelAnimationFrame(frame)
  if(selected)rebuild()
  }
  function adjust(v){

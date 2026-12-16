@@ -12,18 +12,20 @@ const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,Chev
 const icon=name=>'<i data-lucide="'+name+'"></i>'
 paint($('#sky'))
 const field=garden($('#garden'))
-const start=Date.parse('2025-12-19'),day=86400000
+const startDate='2025-12-19'
+const start=Date.parse(startDate),day=86400000
+const startYear=Number(startDate.slice(0,4))
 const index=d=>(Date.parse(d)-start)/day
 const timeZone='America/Sao_Paulo'
 const today=()=>index(new Date().toLocaleDateString('sv-SE',{timeZone}))
 const iso=i=>new Date(start+i*day).toISOString().slice(0,10)
 const date=i=>new Date(start+i*day).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'UTC'})
-const first=year=>index((2024+year)+'-12-19')
+const first=year=>index((startYear+year-1)+startDate.slice(4))
 const lastDay=year=>Math.min(today(),first(year+1))
 const label=year=>year+'º jardim'
 function availableYear(){
  const day=today()
- const year=Number(iso(day).slice(0,4))-2024
+ const year=Number(iso(day).slice(0,4))-startYear+1
  const hour=new Date().toLocaleTimeString('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'})
  const anniversary=first(year)
  return day>anniversary||(day===anniversary&&Number(hour)>=18)?year:Math.max(1,year-1)
@@ -145,15 +147,25 @@ function album(){
  icons()
 }
 $('#album').onclick=album
-$('#date').onclick=()=>{
- popup('<h2>Dia no jardim</h2><nav></nav>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button><button class="link" id="entry"></button>')
- for(let value=1;value<=Math.min(opened+1,availableYear());value++){
+function refreshCalendar(){
+ const nav=$('dialog[open] nav')
+ if(!nav)return
+ const count=Math.min(opened+1,availableYear())
+ if(nav.childElementCount===count)return
+ nav.replaceChildren()
+ for(let value=1;value<=count;value++){
   const button=document.createElement('button')
   button.textContent=(value>opened?'Abrir ':'')+label(value)
   button.setAttribute('aria-pressed',value===year)
   button.onclick=()=>selectYear(value)
-  $('nav').append(button)
+  nav.append(button)
  }
+}
+setInterval(refreshCalendar,1000)
+document.addEventListener('visibilitychange',refreshCalendar)
+$('#date').onclick=()=>{
+ popup('<h2>Dia no jardim</h2><nav></nav>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button><button class="link" id="entry"></button>')
+ refreshCalendar()
  $('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
  const input=$('input')
  const sync=()=>$('#entry').textContent=visibleDays().includes(index(input.value))?'Abrir lembrança':'Adicionar lembrança'

@@ -43,9 +43,9 @@ function land(){
  }
  return mesh()
 }
-function plant(grid,x,z,seed,special){
- const r=random(seed*761+77),y=ground(x,z),kind=special?0:r(),tulip=kind<.56,lupine=kind>.84
- const s=(.73+r()*.55)*(special?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
+function plant(grid,x,z,seed,tulipColor){
+ const r=random(seed*761+77),y=ground(x,z),kind=tulipColor?0:r(),tulip=kind<.56,lupine=kind>.84
+ const s=(.73+r()*.55)*(tulipColor?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
  const X=x+lean,Y=y+h
  grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),'#79a043',.35+.42*v+.26*cos(u*6.28)])
  for(let i=0;i<5;i++){
@@ -56,7 +56,7 @@ function plant(grid,x,z,seed,special){
  })
  }
  if(tulip){
- const color=special||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
+ const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
  grid(5,6,(u,v)=>{
@@ -135,7 +135,11 @@ export function garden(canvas){
  else if(closing)slot=year%2?365:0
  else if(i===365)slot=366
  let [x,z]=positions[slot],rand=random(slot*91231+5312)
+ if(slot===365){x=-.68;z=2.2}
+ else if(slot===0){x=-1;z=0}
+ else{
  x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
+ }
  const node=memories.get(i)
  const color=i===0&&year===1?'#fffdf6':opening||closing||node?'#f84d78':null
  const point=plant(i===days-1?last.grid:all.grid,x,z,slot+1,color)

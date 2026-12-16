@@ -9,10 +9,13 @@ import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronR
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
+import {firstVisit} from './visit'
 const $=q=>document.querySelector(q)
 const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
 paint($('#sky'))
+const visitTime=await firstVisit($('#welcome'))
+$('#experience').replaceWith($('#experience').content)
 const field=garden($('#garden'))
 const startDate='2025-12-19'
 const start=Date.parse(startDate),day=86400000
@@ -20,9 +23,9 @@ const startYear=Number(startDate.slice(0,4))
 const index=d=>(Date.parse(d)-start)/day
 const timeZone='America/Sao_Paulo'
 const dayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone})
-const today=()=>index(dayFormatter.format(new Date()))
+const today=()=>index(dayFormatter.format(visitTime()))
 const hourFormatter=new Intl.DateTimeFormat('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'})
-const hourNow=()=>Number(hourFormatter.format(new Date()))
+const hourNow=()=>Number(hourFormatter.format(visitTime()))
 const bloomHour=18
 const iso=i=>new Date(start+i*day).toISOString().slice(0,10)
 const date=i=>new Date(start+i*day).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'UTC'})

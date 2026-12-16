@@ -66,7 +66,7 @@ export async function firstVisit(welcome){
 export function playYear(field,days,date,finish,readLetter){
  document.body.append(document.querySelector('#yearScene').content.cloneNode(true))
  const panel=document.querySelector('#replay')
- const [pause,skip,repeat,explore]=panel.querySelectorAll('button')
+ const [pause,skip,repeat,explore]=panel.querySelectorAll('.dock button')
  const time=panel.querySelector('time')
  const letter=panel.querySelector('#readLetter')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')

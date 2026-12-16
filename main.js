@@ -328,12 +328,13 @@ function render(){
  const map=new Map()
  $('#pins').replaceChildren()
  const closingDay=first(year+1)
+ const hasLetter=year<availableYear()
  const days=new Set(visibleDays())
- if(year<availableYear())days.add(closingDay)
+ if(hasLetter)days.add(closingDay)
  for(let i of days){
  if(i>current)continue
  const item=memory(i)
- const letter=i===closingDay&&year<availableYear()
+ const letter=hasLetter&&i===closingDay
  if(!letter&&!item.demo&&!item.urls.length)continue
  const node=document.createElement('button')
  node.setAttribute('aria-label',letter?'Ler carta do '+label(year):'Ver lembrança de '+date(i))

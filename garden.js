@@ -305,7 +305,7 @@ export function garden(canvas){
  else draw()
  }
  function restore(){
- if(selected)rebuild()
+ if(selected&&!sequence)rebuild()
  }
  function adjust(v){
  if(!v)dx=zoom=0

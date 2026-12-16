@@ -63,11 +63,12 @@ export async function firstVisit(welcome){
  return {now,replay}
 }
 
-export function playYear(field,days,date,finish){
+export function playYear(field,days,date,finish,readLetter){
  document.body.append(document.querySelector('#yearScene').content.cloneNode(true))
  const panel=document.querySelector('#replay')
  const [pause,skip,repeat,explore]=panel.querySelectorAll('button')
  const time=panel.querySelector('time')
+ const letter=panel.querySelector('#readLetter')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const duration=20000
  const firstHold=1800,bloomDuration=2600,bloomStart=duration-bloomDuration
@@ -89,8 +90,8 @@ export function playYear(field,days,date,finish){
   show()
   pause.hidden=skip.hidden=true
   repeat.hidden=reduced.matches
-  explore.hidden=false
-  explore.focus({preventScroll:true})
+  explore.hidden=letter.hidden=false
+  letter.focus({preventScroll:true})
  }
  function tick(){
   const now=performance.now()
@@ -120,7 +121,7 @@ export function playYear(field,days,date,finish){
   if(reduced.matches)return end()
   elapsed=0
   paused=false
-  repeat.hidden=explore.hidden=true
+  repeat.hidden=explore.hidden=letter.hidden=true
   pause.hidden=skip.hidden=false
   pause.textContent='Pausar'
   pause.focus({preventScroll:true})
@@ -134,6 +135,7 @@ export function playYear(field,days,date,finish){
  }
  skip.onclick=end
  repeat.onclick=start
+ letter.onclick=()=>readLetter(1,()=>explore.click())
  explore.onclick=()=>{
   document.removeEventListener('visibilitychange',visibility)
   reduced.removeEventListener('change',end)

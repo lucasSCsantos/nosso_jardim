@@ -5,3 +5,4 @@
 - [03 — Polaroid e destaque](issues/03-polaroid.md) concluído. A flor selecionada fica visível enquanto as fotos são percorridas uma por vez.
 - [04 — Espera, introdução e ensaio](issues/04-primeira-visita.md) concluído. A estreia é liberada às 18h e o ensaio permite reiniciar a visita sem apagar lembranças.
 - [05 — Ver do início](issues/05-timelapse.md) concluído. O primeiro ano floresce em 20 segundos até a dourada ao pôr do sol. É possível rever pelo calendário.
+- [06 — Carta e passagem de ano](issues/06-carta.md) concluído. A dourada de encerramento abre a carta e dá acesso às fotos e ao próximo jardim. O texto é provisório.

@@ -1,6 +1,6 @@
 # Nosso Jardim — retomada em outro computador
 
-**16/12/2026 · Próximo passo sugerido — item 06, Carta.** O andamento dos itens 01 a 05 está em `.scratch/aniversario/map.md`. Este registro reúne decisões das três conversas que ajudam a interpretar o protótipo e continuar sem o histórico local.
+**16/12/2026 · Próximo passo sugerido — item 07, Novidades.** O andamento dos itens 01 a 06 está em `.scratch/aniversario/map.md`. Este registro reúne decisões das três conversas que ajudam a interpretar o protótipo e continuar sem o histórico local.
 
 ## 1. Prototipar jardim 3D de flores
 
@@ -16,7 +16,7 @@ Ao mexer na câmera, preservar a sensação de uma Polaroid física. A foto fica
 
 ## 3. Implementar aniversário 4
 
-Retomar a partir da cena final de `playYear` em `visit.js`. A dourada aguarda a ligação com a carta. As mensagens de introdução são exemplos. O plano aprovado para as próximas entregas ficou nos arquivos locais e no Obsidian Compartilhado, em `Projetos/Nosso jardim/Planejamento/aniversario/`.
+Retomar a partir da gravação de lembranças e do álbum em `main.js`. As mensagens de introdução e o texto da carta em `openLetter` são exemplos. O plano aprovado para as próximas entregas ficou nos arquivos locais e no Obsidian Compartilhado, em `Projetos/Nosso jardim/Planejamento/aniversario/`.
 
 - **05 · Ver do início** — Só iniciar ao toque. Mostrar a tulipa branca sozinha e fazer o primeiro ano florescer em ordem durante 20 segundos efetivos. Terminar ao pôr do sol com a dourada centralizada, aguardando o toque. Permitir pausar, retomar, pular e repetir. Com movimento reduzido, oferecer a cena final direta. Preservar a data real, as lembranças e o estado de leitura.
 - **06 · Carta** — A dourada de encerramento abre a carta mesmo sem foto. Dar acesso às fotos pela carta. Fechar mantém o jardim atual. Abrir o próximo exige escolha explícita e repetir a ação não duplica jardins.

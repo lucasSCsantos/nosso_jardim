@@ -90,7 +90,7 @@ let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
 let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
-let returnFocus,releasePrint,photoIndex,photoFrame,closing=false
+let returnFocus,releasePrint,photoIndex,photoFrame,closing=false,returnToLetter
 let photoProgress=0
 function animatePhoto(target){
  cancelAnimationFrame(photoFrame)
@@ -100,7 +100,7 @@ function animatePhoto(target){
  function advance(now){
   const t=duration?Math.min(1,Math.max(0,now-start)/duration):1
   photoProgress=from+(target-from)*t*t*(3-2*t)
-  field.highlight(photoIndex,photoProgress)
+  if(!$('#replay'))field.highlight(photoIndex,photoProgress)
   modal.style.setProperty('--reveal',photoProgress)
   if(t<1)photoFrame=requestAnimationFrame(advance)
   else if(target===0)finishClose()
@@ -123,6 +123,12 @@ function closePopup(){
  animatePhoto(0)
 }
 function finishClose(){
+ if(returnToLetter){
+  const back=returnToLetter
+  returnToLetter=null
+  back()
+  return
+ }
  modal.close()
  clearPrint()
  if(returnFocus){
@@ -154,23 +160,44 @@ function thumb(item){
  if(!item.urls.length)return icon('heart')
  return '<img src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
 }
-function openDay(i){
- const item=memory(i)
+function openLetter(owner,exit){
+ if(owner>=availableYear())return
+ const anniversary=first(owner+1)
+ const item=memories.get(key(owner,anniversary))
+ const photos=item?.urls?.length?'<button class="link" id="letterPhotos">Ver fotos</button>':''
+ const next=owner+1
+ const message=owner===1
+  ?'Há um ano, perto das seis, eu te fiz uma pergunta. Hoje, quando olho pra esse jardim, penso em todos os dias que vieram depois do seu sim.'
+  :'Mais um ano nosso floresceu. Ainda gosto de lembrar daquele fim de tarde em que a gente começou.'
+ popup('<article class="letter"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article>'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button>')
+ if(photos)$('#letterPhotos').onclick=()=>{
+  returnToLetter=()=>openLetter(owner,exit)
+  openDay(anniversary,owner)
+ }
+ $('#nextGarden').onclick=()=>{
+  returnFocus=null
+  exit?.()
+  selectYear(next)
+ }
+}
+function openDay(i,letterOwner){
+ const owner=letterOwner??year
+ const item=memories.get(key(owner,i))
  if(!item||(!examples&&item.demo))return edit(i)
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
- const note='<small>'+label(year)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
+ const note='<small>'+label(owner)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
  const frame='<figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time>'+note+'</div></figure>'
- const editButton=item.demo?'':'<button class="action">Editar lembrança</button>'
+ const editButton=item.demo||letterOwner?'':'<button class="action">Editar lembrança</button>'
  popup((photo?frame+controls:'<h2>'+date(i)+'</h2>'+note)+editButton,photo)
  $('blockquote').textContent=item.text
  if(controls)browsePhotos(item.urls)
  if(photo){
-  photoIndex=i-first(year)
+  photoIndex=i-first(owner)
   animatePhoto(1)
   releasePrint=polaroid($('dialog figure'))
  }
- if(!item.demo)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
+ if(editButton)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')
@@ -291,7 +318,7 @@ $('#date').onclick=()=>{
   replayButton.textContent='Ver do início'
   replayButton.onclick=()=>{
    modal.close()
-   playYear(field,first(2)+1,date,render)
+   playYear(field,first(2)+1,date,render,openLetter)
   }
   modal.append(replayButton)
  }
@@ -300,17 +327,22 @@ function render(){
  document.body.classList.toggle('aerial',mode===1)
  const map=new Map()
  $('#pins').replaceChildren()
- for(let i of visibleDays()){
+ const closingDay=first(year+1)
+ const days=new Set(visibleDays())
+ if(year<availableYear())days.add(closingDay)
+ for(let i of days){
  if(i>current)continue
  const item=memory(i)
- if(!item.demo&&!item.urls.length)continue
+ const letter=i===closingDay&&year<availableYear()
+ if(!letter&&!item.demo&&!item.urls.length)continue
  const node=document.createElement('button')
- node.setAttribute('aria-label','Ver lembrança de '+date(i))
- node.innerHTML=icon('camera')
+ node.setAttribute('aria-label',letter?'Ler carta do '+label(year):'Ver lembrança de '+date(i))
+ node.innerHTML=icon(letter?'heart':'camera')
  node.id='pin-'+year+'-'+i
  field.bindMarker(node,()=>{
   returnFocus=node.id
-  openDay(i)
+  if(letter)openLetter(year)
+  else openDay(i)
  })
  map.set(i-first(year),node);$('#pins').append(node)
  }
@@ -362,7 +394,7 @@ $('#sound').onclick=()=>{
  $('#sound').innerHTML=icon(audio?'pause':'music-2')
  $('#sound').setAttribute('aria-label',audio?'Pausar música':'Tocar música');icons()
 }
-if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve))
+if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter))
 if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)

@@ -12,6 +12,15 @@ body:after{content:'';background:linear-gradient(transparent 72%,#1f321b66);poin
 #replay time{top:9%;font:600 clamp(25px,6vw,46px) 'Cormorant Garamond',serif}
 #replay .dock{bottom:max(5%,env(safe-area-inset-bottom))}
 #replay button{margin:0;padding:0 16px}
+#readLetter{position:fixed;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:min(32dvh,88vw);height:32dvh;background:transparent}
+#readLetter span{position:absolute;top:100%;white-space:nowrap;padding:10px 20px;border-radius:32px;background:#fff9e9;color:#763d26;box-shadow:0 3px 14px #6e391d30}
+#readLetter:hover span{background:white}
+#readLetter:active{scale:1}
+.letter{padding:12px 6% 0}
+.letter h2{font:600 36px 'Caveat',cursive;color:#9d4051;margin:20px 0 12px;text-align:left}
+.letter p{font:600 clamp(20px,2.8dvh,24px)/1.27 'Cormorant Garamond',serif;text-align:left;margin-bottom:14px}
+.letter svg{color:#b74f60;fill:currentColor;margin:6px auto}
+body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #welcome{position:fixed;inset:0;z-index:3;display:grid;justify-items:center;align-content:center;text-align:center;padding:20px 20px 12vh;background:radial-gradient(ellipse at center,#fff8eae8,#fff7e447 78%)}
 #welcome img{width:clamp(64px,12vh,110px);transform:rotate(-12deg);margin-bottom:16px}
 #waiting h1{font-size:clamp(42px,10vw,96px)}

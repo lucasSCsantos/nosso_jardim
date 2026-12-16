@@ -3,3 +3,4 @@ node_modules/
 dist/
 qa/
 *.log
+.impeccable/hook.cache.json

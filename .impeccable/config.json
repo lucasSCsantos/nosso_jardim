@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "style.css"
+        ],
+        "createdAt": "2026-12-16T23:14:06.759Z",
+        "reason": "Agent: .envelope-front depicts the folded paper seam of a physical envelope with 4px corners; inspected mobile and desktop captures confirm this is an intentional material detail, not an accent on a UI card."
+      }
+    ]
+  }
+}

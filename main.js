@@ -33,9 +33,6 @@ function availableYear(){
  const anniversary=first(year)
  return day>anniversary||(day===anniversary&&hourNow()>=bloomHour)?year:Math.max(1,year-1)
 }
-let opened=Math.min(Number(localStorage.opened)||1,availableYear())
-let year=Math.min(Number(localStorage.gardenYear)||1,opened)
-let current=lastDay(year),mode=0
 function selectYear(value){
  year=value
  opened=Math.max(opened,year)
@@ -82,6 +79,10 @@ await new Promise(resolve=>req.onsuccess=()=>{
  }
  resolve()
 })
+let opened=Math.min(Number(localStorage.opened)||1,availableYear())
+let year=Math.min(Number(localStorage.gardenYear)||1,opened)
+let last=today(),lastHour=hourNow()
+let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
 function popup(html){
  modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
@@ -210,7 +211,6 @@ function render(){
 $('#prev').onclick=()=>{current--;render()}
 $('#next').onclick=()=>{current++;render()}
 for(const [id,v] of [['plus',.12],['minus',-.12],['reset',0]])$('#'+id).onclick=()=>field.adjust(v)
-let last=today(),lastHour=hourNow()
 function refreshTime(){
  const now=today(),hour=hourNow()
  if(now===last&&hour===lastHour)return

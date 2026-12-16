@@ -193,6 +193,7 @@ export function garden(canvas){
  let [x,z]=positions[slot],rand=random(slot*91231+5312)
  if(slot===365){x=-.68;z=2.2}
  else if(slot===0){x=-1;z=0}
+ // Manter o broto de 16/12/2026 e o do dia após o aniversário visíveis no celular.
  else if(slot===362){x=.56;z=2.05}
  else if(slot===1){x=1.25;z=.65}
  else{

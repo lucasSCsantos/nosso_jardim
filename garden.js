@@ -19,7 +19,7 @@ function batch(){
  g.setIndex(idx)
  return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  }
- return {grid,mesh}
+ return {grid,mesh,get vertexCount(){return p.length/3}}
 }
 const path=z=>1.45*sin(z*.62-.45)
 const ground=(x,z)=>.13*sin(x*.98+z*.4)+.12*cos(z*1.4-x*.38)+.022*x*x
@@ -152,6 +152,23 @@ export function garden(canvas){
  ;[positions[i],positions[k]]=[positions[k],positions[i]]
  }
  let plants,points=[],mode=0,dx=0,zoom=0
+ let selected,progress=0,frame,viewState
+ function frameFlower(){
+  const {mesh,base,center}=selected
+  const scale=1+progress*1.5
+  mesh.scale.setScalar(scale)
+  mesh.position.copy(base).multiplyScalar(1-scale)
+  const portrait=matchMedia('(max-width:760px) and (orientation:portrait)').matches
+  const destination=center.clone().multiplyScalar(scale).add(mesh.position)
+  destination.y+=1.1
+  destination.z+=portrait?9:6
+  camera.position.lerp(destination,progress)
+  camera.rotation.x=T.MathUtils.lerp(camera.rotation.x,portrait?-.12:-.18,progress)
+  camera.zoom=T.MathUtils.lerp(camera.zoom,1,progress)
+  camera.updateProjectionMatrix()
+  camera.projectionMatrix.elements[8]=(portrait?0:.4)*progress
+  camera.projectionMatrix.elements[9]=(portrait?-.67:-.14)*progress
+ }
  function draw(){
  let w=innerWidth,h=innerHeight
  camera.aspect=w/h
@@ -161,7 +178,8 @@ export function garden(canvas){
  camera.position.set(dx,mode===1?(mobile?45:32):mobile?5:4,z)
  camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
  camera.zoom=Math.exp(zoom)
- camera.updateProjectionMatrix()
+ if(selected)frameFlower()
+ else camera.updateProjectionMatrix()
  renderer.render(scene,camera)
  let visible=[]
  const title=document.querySelector("main").getBoundingClientRect()
@@ -177,13 +195,23 @@ export function garden(canvas){
  renderer.setSize(innerWidth,innerHeight);draw()
  }
  window.addEventListener('resize',resize)
- function show(days,memories,view,{year,length,growth}){
+ function show(days,memories,view,calendar){
+ viewState={days,memories,view,calendar}
+ rebuild(selected?.index)
+ }
+ function rebuild(index){
+ const {days,memories,view,calendar:{year,length,today,growth}}=viewState
  mode=view
- if(plants){scene.remove(plants);plants.geometry.dispose();plants.material.dispose()}
+ for(const mesh of [plants,selected?.mesh]){
+  if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}
+ }
+ selected=null
  points=[]
  const all=batch()
  const lights=[]
- for(let i=0;i<days;i++){
+ const count=Math.max(days,(index??-1)+1)
+ for(let i=0;i<count;i++){
+ if(i>=days&&i!==index)continue
  const closing=i===length-1,opening=i===0&&year>1
  // Alternar as extremidades mantém a tulipa na mesma posição nos dois jardins.
  let slot=i
@@ -201,37 +229,73 @@ export function garden(canvas){
  }
  const node=memories.get(i)
  const glow=opening||closing?new T.Sprite(glowMaterial):null
- if(glow)lights.push(glow)
- const color=i===0&&year===1?'#fffdf6':node?'#f84d78':null
- const point=plant(all.grid,x,z,slot+1,color,glow,i===days-1?growth:1)
- if(node)points.unshift({point,node})
+ const flower=i===index?batch():all
+ const start=flower.vertexCount
+ const color=i===0&&year===1?'#fffdf6':node||i===index?'#f84d78':null
+ const stage=i===today?growth:1
+ const point=plant(flower.grid,x,z,slot+1,color,glow,stage)
+ if(i===index){
+  const mesh=flower.mesh()
+  if(glow)mesh.add(glow)
+  scene.add(mesh)
+  const center=point.clone()
+  center.y-=(glow?.34:.23)*(.5+.5*stage)
+  selected={index,mesh,base:new T.Vector3(x,ground(x,z),z),center}
+ }else if(glow)lights.push(glow)
+ if(node)points.unshift({point,node,start,end:flower.vertexCount})
  }
  plants=all.mesh()
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
  resize()
  }
+ function highlight(index){
+ cancelAnimationFrame(frame)
+ progress=matchMedia('(prefers-reduced-motion: reduce)').matches?1:0
+ rebuild(index)
+ if(progress===1)return
+ const start=performance.now()
+ function advance(now){
+  const t=T.MathUtils.clamp((now-start)/460,0,1)
+  progress=1-(1-t)**3
+  draw()
+  if(t<1)frame=requestAnimationFrame(advance)
+ }
+ frame=requestAnimationFrame(advance)
+ }
+ function restore(){
+ cancelAnimationFrame(frame)
+ if(selected)rebuild()
+ }
  function adjust(v){
  if(!v)dx=zoom=0
  else zoom=T.MathUtils.clamp(zoom+v,-.26,.52)
  draw()
  }
- let drag
- canvas.onpointerdown=e=>{drag=[e.clientX,dx];canvas.setPointerCapture(e.pointerId)}
+ let drag,moved
+ canvas.onpointerdown=e=>{
+ moved=false
+ drag={x:e.clientX,y:e.clientY,origin:dx}
+ canvas.setPointerCapture(e.pointerId)
+ }
  canvas.onpointermove=e=>{
  if(!drag)return
- dx=T.MathUtils.clamp(drag[1]+(drag[0]-e.clientX)*14/innerHeight,-6,6);draw()
+ if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
+ moved=true
+ dx=T.MathUtils.clamp(drag.origin+(drag.x-e.clientX)*14/innerHeight,-6,6);draw()
  }
  canvas.onlostpointercapture=()=>drag=null
  canvas.onwheel=e=>adjust(-Math.sign(e.deltaY)*.08)
  canvas.onclick=e=>{
- let near=points.map(({node,point})=>{
- let p=point.clone().project(camera)
- return [Math.hypot(e.clientX-(1+p.x)*innerWidth/2,e.clientY-(1-p.y)*innerHeight/2-16),node]
- }).sort((a,b)=>a[0]-b[0])[0]
- if(near&&near[0]<28)near[1].click()
+ if(moved||!points.length)return
+ const ray=new T.Raycaster()
+ ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera)
+ const hit=ray.intersectObject(plants,false)[0]
+ if(!hit)return
+ const target=points.find(({start,end})=>hit.face.a>=start&&hit.face.a<end)
+ target?.node.click()
  }
- return {show,adjust}
+ return {show,adjust,highlight,restore}
 }
 
 

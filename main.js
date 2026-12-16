@@ -1,6 +1,7 @@
 import '@fontsource/cormorant-garamond/latin-600.css'
 import '@fontsource/cormorant-garamond/latin-600-italic.css'
 import '@fontsource/dm-sans/latin-500.css'
+import '@fontsource/caveat/latin-600.css'
 import './style.css'
 import './picker.css'
 import picker from './picker.html?raw'
@@ -84,25 +85,78 @@ let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
 let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
-function popup(html){
+let returnFocus
+function closePopup(){
+ field.restore()
+ modal.close()
+ returnFocus?.focus({preventScroll:true})
+ returnFocus=null
+}
+modal.oncancel=e=>{e.preventDefault();closePopup()}
+function popup(html,photo=false){
+ if(!photo)field.restore()
+ modal.onkeydown=null
+ modal.classList.toggle('print',photo)
  modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
- $('.close').onclick=()=>modal.close()
+ $('.close').onclick=closePopup
  icons()
  if(!modal.open)modal.showModal()
+ else $('.close').focus({preventScroll:true})
  modal.scrollTop=0
 }
-modal.onclick=e=>{if(e.target===modal&&e.clientX<modal.getBoundingClientRect().left)modal.close()}
+modal.onclick=e=>{
+ if(e.target!==modal)return
+ const rect=modal.getBoundingClientRect()
+ if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closePopup()
+}
 function thumb(item){
  if(item.demo)return '<img class="sample" style="filter:hue-rotate('+item.i+'deg)" src="/sample.svg" alt="Ilustração de exemplo">'
  if(!item.urls.length)return icon('heart')
  return '<img src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
 }
 function openDay(i){
- let item=memory(i)
+ const item=memory(i)
  if(!item||(!examples&&item.demo))return edit(i)
- popup('<small>'+label(year)+'</small><h2>'+date(i)+'</h2>'+(item.demo?thumb(item):item.urls.map(u=>'<img alt="Lembrança" src="'+u+'">').join(''))+'<blockquote></blockquote><button class="action">'+(item.demo?'Usar minhas fotos':'Editar lembrança')+'</button>'+(item.demo?'<small>Exemplo com ilustração</small>':''))
+ const photo=item.demo||item.urls.length>0
+ const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
+ const frame='<figure>'+thumb(item)+'<figcaption><time datetime="'+iso(i)+'">'+date(i)+'</time></figcaption></figure>'
+ popup((photo?frame+controls:'<h2>'+date(i)+'</h2>')+'<small>'+label(year)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote><button class="action">'+(item.demo?'Usar minhas fotos':'Editar lembrança')+'</button>',photo)
  $('blockquote').textContent=item.text
+ if(photo)field.highlight(i-first(year))
+ if(controls)browsePhotos(item.urls)
  $('.action').onclick=()=>edit(i)
+}
+function browsePhotos(urls){
+ const image=$('figure img'),counter=$('.sequence span')
+ const [prev,next]=document.querySelectorAll('.sequence button')
+ let position=0,start
+ function move(delta){
+  position=Math.max(0,Math.min(urls.length-1,position+delta))
+  image.src=urls[position]
+  counter.textContent=(position+1)+' de '+urls.length
+  prev.disabled=position===0
+  next.disabled=position===urls.length-1
+ }
+ move(0)
+ prev.onclick=()=>move(-1)
+ next.onclick=()=>move(1)
+ modal.onkeydown=e=>{
+  if(e.key==='ArrowLeft')move(-1)
+  if(e.key==='ArrowRight')move(1)
+ }
+ image.draggable=false
+ image.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  start={x:e.clientX,y:e.clientY}
+  image.setPointerCapture(e.pointerId)
+ }
+ image.onpointerup=e=>{
+  if(!start||!e.isPrimary)return
+  const dx=e.clientX-start.x,dy=e.clientY-start.y
+  if(Math.abs(dx)>Math.max(36,Math.abs(dy)))move(dx<0?1:-1)
+  start=null
+ }
+ image.onpointercancel=()=>{start=null}
 }
 function edit(i){
  popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><label>Dia'+dateInput(i)+'</label><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
@@ -189,21 +243,26 @@ function render(){
  $('#pins').replaceChildren()
  for(let i of visibleDays()){
  if(i>current)continue
+ const item=memory(i)
+ if(!item.demo&&!item.urls.length)continue
  const node=document.createElement('button')
  node.setAttribute('aria-label','Ver lembrança de '+date(i))
  node.innerHTML=icon('camera')
- node.onclick=()=>openDay(i)
+ node.onclick=()=>{
+  returnFocus=node
+  openDay(i)
+ }
  map.set(i-first(year),node);$('#pins').append(node)
  }
  const count=current-first(year)+1
  $('#summary').textContent=count+' '+(count===1?'flor':'flores')+' • '+label(year)
  $('#date span').textContent=date(current)
  $('#next').disabled=current>=lastDay(year);$('#prev').disabled=current<=first(year)
- const growth=current===today()?Math.min(hourNow()/bloomHour,1):1
- field.show(count,map,mode,{year,length:first(year+1)-first(year)+1,growth})
+ const growth=Math.min(hourNow()/bloomHour,1)
+ field.show(count,map,mode,{year,length:first(year+1)-first(year)+1,today:today()-first(year),growth})
  if(mode===2){
- const j=first(year)+Math.max(...map.keys())
- $('#stage').innerHTML=!map.size?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
+ const j=Math.max(...visibleDays().filter(i=>i<=current))
+ $('#stage').innerHTML=!Number.isFinite(j)?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
 
  }
  icons()

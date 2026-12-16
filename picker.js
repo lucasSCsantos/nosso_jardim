@@ -38,6 +38,7 @@ replay?.addEventListener('click', () => mount(current));
 window.addEventListener('resize', moveHighlight);
 
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const num = parseInt(e.key, 10);

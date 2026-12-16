@@ -42,6 +42,26 @@ dialog::backdrop{background:#14271870;backdrop-filter:blur(5px)}
 h2{font-size:31px;margin:8px 10px 23px}
 blockquote{font-size:26px;margin:20px 4px;line-height:1.15;letter-spacing:-.02em;white-space:pre-wrap;overflow-wrap:anywhere}
 dialog img,.polaroid img{width:100%;max-height:45vh;object-fit:contain;border-radius:10px}
+dialog.print{width:min(88vw,368px);max-height:90dvh;margin:auto 13vw auto auto;background:#fff;border-radius:4px;padding:15px 15px 18px;box-shadow:0 18px 60px #20241055}
+.print::backdrop{background:#16241024;backdrop-filter:none}
+body:has(dialog.print[open]) :is(header,aside,footer,main,#stage,#pins,.proto-picker){visibility:hidden}
+.print .close{z-index:1;background:#fff;box-shadow:0 2px 10px #23271322;top:8px;right:8px}
+.print figure{margin:0}
+.print img{display:block;height:min(38dvh,338px);border-radius:0;background:#f5f3ec;touch-action:pan-y;user-select:none}
+.print figcaption{font:600 clamp(23px,3.7dvh,30px)/1.15 'Caveat',cursive;padding:12px 0 5px;color:#374735}
+.print small{color:#77755f}
+.print blockquote{font-size:23px;margin:12px 10px}
+.print blockquote:empty{display:none}
+.print .action{margin-bottom:0}
+.sequence{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px}
+.sequence button{background:#f6f3ea}
+@media(max-width:760px) and (orientation:portrait){
+ dialog.print{margin:auto auto 4dvh;max-height:69dvh;width:min(86vw,350px)}
+ .print img{height:min(30dvh,310px)}
+}
+@media(orientation:landscape) and (max-width:980px){
+ dialog.print{width:min(51vw,368px);margin-right:4vw}
+}
 .action{background:#446147;color:white;padding:0 23px;margin:12px auto}
 .action:hover{background:#334e37}
 .link{margin:auto}

@@ -54,6 +54,7 @@ function visibleEntries(){
  return [...memories.values()].filter(item=>item.year<=opened&&item.i<=now&&(examples||!item.demo))
 }
 const visibleDays=()=>visibleEntries().filter(item=>item.year===year).map(item=>item.i)
+const latestMemory=()=>Math.max(...visibleDays().filter(i=>i<=current))
 for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
 const db=await new Promise((resolve,reject)=>{
  const req=indexedDB.open('nosso-jardim',1)
@@ -89,7 +90,11 @@ let returnFocus
 function closePopup(){
  field.restore()
  modal.close()
- returnFocus?.focus({preventScroll:true})
+ if(returnFocus){
+  const marker=document.getElementById(returnFocus)
+  const target=marker&&!marker.hidden?marker:$('#garden')
+  target.focus({preventScroll:true})
+ }
  returnFocus=null
 }
 modal.oncancel=e=>{e.preventDefault();closePopup()}
@@ -134,8 +139,11 @@ function browsePhotos(urls){
   position=Math.max(0,Math.min(urls.length-1,position+delta))
   image.src=urls[position]
   counter.textContent=(position+1)+' de '+urls.length
+  const focused=document.activeElement
   prev.disabled=position===0
   next.disabled=position===urls.length-1
+  if(focused===prev&&prev.disabled)next.focus({preventScroll:true})
+  if(focused===next&&next.disabled)prev.focus({preventScroll:true})
  }
  move(0)
  prev.onclick=()=>move(-1)
@@ -248,10 +256,11 @@ function render(){
  const node=document.createElement('button')
  node.setAttribute('aria-label','Ver lembrança de '+date(i))
  node.innerHTML=icon('camera')
- node.onclick=()=>{
-  returnFocus=node
+ node.id='pin-'+year+'-'+i
+ field.bindMarker(node,()=>{
+  returnFocus=node.id
   openDay(i)
- }
+ })
  map.set(i-first(year),node);$('#pins').append(node)
  }
  const count=current-first(year)+1
@@ -261,7 +270,7 @@ function render(){
  const growth=Math.min(hourNow()/bloomHour,1)
  field.show(count,map,mode,{year,length:first(year+1)-first(year)+1,today:today()-first(year),growth})
  if(mode===2){
- const j=Math.max(...visibleDays().filter(i=>i<=current))
+ const j=latestMemory()
  $('#stage').innerHTML=!Number.isFinite(j)?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
 
  }
@@ -306,7 +315,7 @@ if(location.search.includes('v=')){
  document.body.insertAdjacentHTML('beforeend',picker)
  window.variants=[0,1,2].map(i=>()=>{mode=i;field.adjust(0);render();return $('#stage').innerHTML})
  $('#stage').onclick=e=>{if(e.target.closest(".action"))edit(current)
- if(e.target.closest('.polaroid'))openDay(Math.max(...visibleDays().filter(i=>i<=current)))}
+ if(e.target.closest('.polaroid'))openDay(latestMemory())}
  await import('./picker.js')
 }else render()
 

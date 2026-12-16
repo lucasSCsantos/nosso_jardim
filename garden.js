@@ -272,30 +272,34 @@ export function garden(canvas){
  else zoom=T.MathUtils.clamp(zoom+v,-.26,.52)
  draw()
  }
+ function bindMarker(element,activate){
  let drag,moved
- canvas.onpointerdown=e=>{
+ element.onpointerdown=e=>{
  moved=false
  drag={x:e.clientX,y:e.clientY,origin:dx}
- canvas.setPointerCapture(e.pointerId)
+ element.setPointerCapture(e.pointerId)
  }
- canvas.onpointermove=e=>{
+ element.onpointermove=e=>{
  if(!drag)return
  if(!moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return
  moved=true
  dx=T.MathUtils.clamp(drag.origin+(drag.x-e.clientX)*14/innerHeight,-6,6);draw()
  }
- canvas.onlostpointercapture=()=>drag=null
+ element.onlostpointercapture=()=>drag=null
+ element.onclick=e=>{if(!moved||e.detail===0)activate(e)}
+ }
+ canvas.tabIndex=-1
  canvas.onwheel=e=>adjust(-Math.sign(e.deltaY)*.08)
- canvas.onclick=e=>{
- if(moved||!points.length)return
+ bindMarker(canvas,e=>{
+ if(!points.length)return
  const ray=new T.Raycaster()
  ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera)
  const hit=ray.intersectObject(plants,false)[0]
  if(!hit)return
  const target=points.find(({start,end})=>hit.face.a>=start&&hit.face.a<end)
  target?.node.click()
- }
- return {show,adjust,highlight,restore}
+ })
+ return {show,adjust,highlight,restore,bindMarker}
 }
 
 

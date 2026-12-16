@@ -129,7 +129,7 @@ let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
 let current=Math.min(last,first(year+1)),mode=0
 const modal=$('dialog')
-let returnFocus,releasePrint,photoIndex,photoFrame,closing=false,returnToLetter
+let returnFocus,releasePrint,photoIndex,photoFrame,closing=false,returnToLetter,afterPopupClose
 let photoProgress=0
 function animatePhoto(target){
  cancelAnimationFrame(photoFrame)
@@ -176,12 +176,17 @@ function finishClose(){
   target.focus({preventScroll:true})
  }
  returnFocus=null
+ const done=afterPopupClose
+ afterPopupClose=null
+ done?.()
 }
 modal.oncancel=e=>{e.preventDefault();closePopup()}
 function popup(html,photo=false){
  clearPrint()
  modal.onkeydown=null
  modal.classList.toggle('print',photo)
+ modal.classList.remove('correspondence')
+ modal.removeAttribute('aria-label')
  modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
  $('.close').onclick=closePopup
  icons()
@@ -208,7 +213,9 @@ function openLetter(owner,exit){
  const message=owner===1
   ?'Há um ano, perto das seis, eu te fiz uma pergunta. Hoje, quando olho pra esse jardim, penso em todos os dias que vieram depois do seu sim.'
   :'Mais um ano nosso floresceu. Ainda gosto de lembrar daquele fim de tarde em que a gente começou.'
- popup('<article class="letter"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article>'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button>')
+ popup('<div class="envelope" aria-hidden="true"><div class="envelope-back"></div><div class="envelope-flap"></div><div class="envelope-front"></div><span class="seal">♥</span></div><div class="letter-sheet"><article class="letter"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article><div class="letter-actions">'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button></div></div>')
+ modal.classList.add('correspondence')
+ modal.setAttribute('aria-label','Carta de aniversário')
  if(photos)$('#letterPhotos').onclick=()=>{
   returnToLetter=()=>openLetter(owner,exit)
   openDay(anniversary,{letterOwner:owner})
@@ -219,10 +226,11 @@ function openLetter(owner,exit){
   selectYear(next)
  }
 }
-function openDay(i,{letterOwner,preview=false}={}){
+function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  const owner=letterOwner??year
- const item=memories.get(key(owner,i))
- if(!item||(!examples&&item.demo))return edit(i)
+ let item=memories.get(key(owner,i))
+ if(firstMemory&&!item?.urls?.length)item={...samples.get(key(1,0)),text:item?.text||samples.get(key(1,0)).text}
+ if(!item||(!firstMemory&&!examples&&item.demo))return edit(i)
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
  const note='<small>'+label(owner)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
@@ -245,6 +253,20 @@ function openDay(i,{letterOwner,preview=false}={}){
   }
   refreshNews()
  }
+}
+function openFirstPhoto(done){
+ openDay(0,{letterOwner:1,preview:true,firstMemory:true})
+ let advance=false
+ afterPopupClose=()=>done(advance)
+ const button=document.createElement('button')
+ button.className='action story-next touch-hint'
+ button.textContent='Continuar nossa história'
+ button.hidden=true
+ modal.append(button)
+ const timer=setTimeout(()=>{button.hidden=false},2400)
+ button.onclick=()=>{advance=true;closePopup()}
+ const closed=afterPopupClose
+ afterPopupClose=()=>{clearTimeout(timer);closed()}
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')
@@ -422,7 +444,7 @@ $('#date').onclick=()=>{
   replayButton.textContent='Ver do início'
   replayButton.onclick=()=>{
    modal.close()
-   playYear(field,first(2)+1,date,render,openLetter)
+   playYear(field,first(2)+1,date,render,openLetter,openFirstPhoto)
   }
   modal.append(replayButton)
  }
@@ -504,7 +526,7 @@ $('#sound').onclick=()=>{
  $('#sound').innerHTML=icon(audio?'pause':'music-2')
  $('#sound').setAttribute('aria-label',audio?'Pausar música':'Tocar música');icons()
 }
-if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter))
+if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter,openFirstPhoto))
 if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)

@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1)}
 body{margin:0;background:#edf0da;color:#344c39;font:500 15px 'DM Sans',sans-serif;overflow:hidden}
 canvas,body:after{position:fixed;inset:0;width:100%;height:100%}
 body:after{content:'';background:linear-gradient(transparent 72%,#1f321b66);pointer-events:none}
@@ -32,6 +33,56 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #welcome span{color:#803545}
 #welcome button:not(.action):after{content:'';position:absolute;inset:0}
 #welcome button:not(.action):active{scale:none}
+#welcome button:disabled{opacity:1;cursor:default}
+#welcome strong span{display:inline-block;color:inherit;white-space:pre;animation:story-word .65s var(--ease-out) both}
+#welcome .touch-hint{font-size:14px;display:flex;align-items:center;gap:12px}
+#welcome .touch-hint[hidden]{display:none}
+.touch-hint{animation:hint-arrive .5s var(--ease-out) both}
+.touch-hint:before{content:'';display:block;flex:none;width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px #b74f6015;animation:invite-touch 8s var(--ease-in-out) 2.5s infinite}
+#welcome .leaving strong,#welcome .leaving .touch-hint{animation:story-leave .22s var(--ease-out) both}
+@keyframes story-word{from{opacity:0;transform:translateY(22px) rotate(3deg)}to{opacity:1;transform:translateY(0) rotate(0)}}
+@keyframes story-leave{to{opacity:0;transform:translateY(-12px)}}
+@keyframes hint-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes invite-touch{0%,12%,24%,100%{transform:scale(1);opacity:1}6%,18%{transform:scale(.78);opacity:.5}}
+#firstFlower{position:fixed;z-index:2;width:78px;height:78px;transform:translate(-50%,-50%);border:1px solid transparent}
+#firstFlower:active{scale:1}
+#firstFlower span{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#fffcf1f2;padding:12px 18px;border-radius:28px;color:#803545;box-shadow:0 3px 16px #3334151a;opacity:0;pointer-events:none}
+#firstFlower.inviting{border-color:#fffcf1b3;box-shadow:0 0 0 9px #fffcf130}
+#firstFlower.inviting span{animation:flower-hint .5s var(--ease-out) both}
+#firstFlower span:before{display:inline-block;vertical-align:middle;margin-right:10px}
+@keyframes flower-hint{from{opacity:0;transform:translate(-50%,9px)}to{opacity:1;transform:translate(-50%,0)}}
+#continueStory{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;animation-name:flower-hint}
+.discovering .dock{display:none}
+.print .story-next{font-size:14px;gap:10px}
+.print:has(.story-next) .copy{padding-bottom:12px}
+dialog.correspondence{width:min(96vw,520px);max-height:94dvh;padding:40px 22px 110px;background:transparent;border-radius:0;overflow-x:hidden;isolation:isolate;animation:none}
+.correspondence::backdrop{background:#19271994;backdrop-filter:blur(7px)}
+.correspondence .close{z-index:5;top:4px;right:8px;color:#fffaf0;background:#ffffff1a}
+.letter-sheet{position:relative;z-index:3;background:repeating-linear-gradient(transparent 0 31px,#ac927a12 31px 32px),#fff9e9;box-shadow:0 8px 28px #271e1833,0 1px 3px #694d2826;padding:22px 14px 16px;transform-origin:50% 100%;animation:unfold-letter 1.8s var(--ease-in-out) both}
+.correspondence .letter{padding:0 6%}
+.correspondence .letter h2{font-size:38px;margin:10px 0 18px}
+.correspondence .letter p{font:600 clamp(23px,3.1dvh,28px)/1.2 'Caveat',cursive;color:#5b5146;margin-bottom:18px}
+.letter small{font-size:11px;color:#85755e}
+.letter-actions{position:relative;padding-top:5px}
+.letter-actions .action{font-size:13px}
+.envelope{position:absolute;z-index:2;width:calc(100% - 44px);height:210px;left:22px;bottom:25px;perspective:900px;pointer-events:none;animation:envelope-settle 1.8s var(--ease-in-out) both}
+.envelope-back{position:absolute;inset:0;background:#d6b68d;border-radius:4px;box-shadow:0 12px 26px #1b201e40}
+.envelope-front{position:absolute;inset:0;background:linear-gradient(32deg,#e8cca5 49.5%,transparent 50%),linear-gradient(-32deg,#f0d9b8 49.5%,transparent 50%);border-bottom:4px solid #e5c49c;border-radius:4px}
+.envelope-flap{position:absolute;inset:0;background:#e7c69c;clip-path:polygon(0 0,100% 0,50% 66%);transform-origin:50% 0;animation:open-envelope .6s var(--ease-out) .15s both}
+.seal{position:absolute;left:calc(50% - 20px);top:52%;width:40px;height:40px;border-radius:50%;background:#aa4c5b;color:#f3d1bd;display:grid;place-content:center;font-size:21px;box-shadow:0 2px 4px #66302e40;animation:release-seal .25s var(--ease-out) both}
+@keyframes release-seal{to{opacity:0;transform:translateY(14px) scale(.95)}}
+@keyframes open-envelope{from{transform:rotateX(0)}to{transform:rotateX(-180deg)}}
+@keyframes unfold-letter{0%,25%{opacity:0;transform:translateY(38%) scale(.9);z-index:1}35%{opacity:1}65%{transform:translateY(-80px) scale(.95);z-index:1}66%{z-index:3}100%{opacity:1;transform:translateY(0) scale(1);z-index:3}}
+@keyframes envelope-settle{0%,45%{transform:translateY(-25px)}100%{transform:translateY(0)}}
+@media(max-height:650px){dialog.correspondence{padding:32px 16px 70px}.correspondence .letter p{font-size:22px}.letter-sheet{padding:14px 10px}.envelope{height:150px;bottom:12px}}
+@media(prefers-reduced-motion:reduce){
+ #welcome strong span,.touch-hint,#firstFlower.inviting span,.letter-sheet{animation:gentle-reveal .2s ease both!important}
+ .touch-hint:before,.envelope,.seal{animation:none}
+ .seal{display:none}
+ .envelope-flap{animation:none;transform:rotateX(-180deg)}
+ #welcome .leaving strong,#welcome .leaving .touch-hint{animation:gentle-reveal .2s ease reverse both}
+ @keyframes gentle-reveal{from{opacity:0}to{opacity:1}}
+}
 #rehearsal{position:fixed;z-index:5;left:8px;top:32%;background:#fffaf0;border-radius:16px;box-shadow:0 2px 12px #344c3926;font-size:13px}
 #rehearsal summary{cursor:pointer;padding:13px}
 #rehearsal button{padding:0 14px}

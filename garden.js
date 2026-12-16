@@ -146,13 +146,20 @@ export function garden(canvas){
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
  let sequence
- function beginYear(days){
+ function beginYear(days,marker){
+  if(sequence?.first){scene.remove(sequence.first.mesh);sequence.first.mesh.geometry.dispose();sequence.first.mesh.material.dispose()}
   sequence={ends:[],progress:0}
-  viewState={days,memories:new Map(),view:0,calendar:{year:1,length:days}}
+  viewState={days,memories:new Map(marker?[[0,marker]]:[]),view:0,calendar:{year:1,length:days}}
   rebuild(days-1)
  }
- function reveal(index,fraction,bloom){
-  plants.geometry.setDrawRange(0,sequence.ends[index])
+ function reveal(index,fraction,bloom,opening=1){
+  plants.geometry.setDrawRange(0,sequence.ends[index]??0)
+  sequence.index=index
+  const {mesh,base}=sequence.first
+  mesh.visible=index>=0&&opening>0
+  const scale=.15+.85*opening
+  mesh.scale.setScalar(scale)
+  mesh.position.copy(base).multiplyScalar(1-scale)
   selected.mesh.visible=bloom>0
   sequence.bloom=bloom
   sequence.progress=fraction
@@ -214,7 +221,7 @@ export function garden(canvas){
  const limit=title.bottom+60
  for(const {point,node} of points){
  const p=point.clone().project(camera),x=(1+p.x)*w/2,y=(1-p.y)*h/2
- node.hidden=mode===2||p.z>1||(y<limit&&Math.abs(x-w/2)<205)||y<115||y>h-80||x<25||x>w-25||visible.some(([a,b])=>Math.hypot(x-a,y-b)<52)
+ node.hidden=mode===2||(sequence&&sequence.index<0)||p.z>1||(y<limit&&Math.abs(x-w/2)<205)||y<115||y>h-80||x<25||x>w-25||visible.some(([a,b])=>Math.hypot(x-a,y-b)<52)
  if(!node.hidden){visible.push([x,y]);node.style.left=x+'px';node.style.top=y+'px'}
  }
  }
@@ -226,6 +233,9 @@ export function garden(canvas){
  function show(days,memories,view,calendar){
  viewState={days,memories,view,calendar}
  if(sequence){
+  scene.remove(sequence.first.mesh)
+  sequence.first.mesh.geometry.dispose()
+  sequence.first.mesh.material.dispose()
   sequence=null
   glowMaterial.opacity=1
   camera.rotation.set(0,0,0)
@@ -263,11 +273,16 @@ export function garden(canvas){
  }
  const node=memories.get(i)
  const glow=opening||closing?new T.Sprite(glowMaterial):null
- const flower=i===index?batch():all
+ const flower=i===index||sequence&&i===0?batch():all
  const start=flower.vertexCount
  const color=i===0&&year===1?'#fffdf6':node||i===index?'#f84d78':null
  const stage=i===today?growth:1
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage)
+ if(sequence&&i===0){
+  const mesh=flower.mesh()
+  scene.add(mesh)
+  sequence.first={mesh,base:new T.Vector3(x,ground(x,z),z)}
+ }
  if(sequence)sequence.ends.push(all.indexCount)
  if(i===index){
   const mesh=flower.mesh()

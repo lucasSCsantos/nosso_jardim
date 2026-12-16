@@ -12,19 +12,79 @@ async function rehearsalAction(page,name){
  await page.getByText('Ensaio',{exact:true}).click()
  await page.getByRole('button',{name,exact:true}).click()
 }
-async function startYear(page,tapBackground=false){
- const next=page.getByRole('button',{name:/Toque para continuar/})
- const start=page.getByRole('button',{name:'Ver do início'})
+async function discoverFirstFlower(page,clock=false,expectedPhoto,dismiss=false){
+ const flower=page.getByRole('button',{name:'Abrir a primeira flor',exact:true})
+ await page.locator('#firstFlower').waitFor({state:'attached'})
+ assert.equal(await page.getByRole('button',{name:'Pausar',exact:true}).isVisible(),false)
+ if(clock)await page.clock.fastForward(1800)
+ await page.waitForFunction(()=>!document.querySelector('#firstFlower').disabled)
+ if(expectedPhoto==='sample')await page.screenshot({path:'qa/primeira-flor.png',animations:'disabled'})
+ await flower.click()
+ await page.locator('dialog.print[open] img').waitFor()
+ const image=page.locator('dialog.print img')
+ if(expectedPhoto==='sample')assert.match(await image.getAttribute('src'),/sample.svg/)
+ if(expectedPhoto==='photo')assert.doesNotMatch(await image.getAttribute('src'),/sample.svg/)
+ const next=page.getByRole('button',{name:'Continuar nossa história',exact:true})
+ assert.equal(await next.isVisible(),false)
+ if(clock)await page.clock.fastForward(2500)
+ if(dismiss)await page.keyboard.press('Escape')
+ else await next.click()
+ if(clock)await page.clock.fastForward(600)
+ await page.locator('dialog').waitFor({state:'hidden'})
+ if(dismiss){
+  await page.setViewportSize({width:420,height:850})
+  assert.equal(await page.locator('#firstFlower').count(),0,'Fechar a foto não repete o convite após resize')
+  await page.locator('#continueStory').click()
+ }
+}
+async function checkFirstMemory(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ const errors=[]
+ page.on('pageerror',error=>errors.push(error.message))
+ await page.addInitScript(()=>{localStorage.examples='off'})
+ await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
+ await page.goto('http://localhost:4173/?ensaio=1')
+ await startYear(page,false,true,'sample',true)
+ await page.getByRole('button',{name:'Explorar jardim',exact:true}).click()
+ await page.locator('#album').click()
+ await page.getByRole('button',{name:'Adicionar lembrança',exact:true}).click()
+ await page.getByLabel('Escolher data').fill('2025-12-19')
+ await page.locator('input[type=file]').setInputFiles('public/192.png')
+ await page.locator('textarea').fill('Primeiro dia de teste')
+ await page.getByRole('button',{name:'Guardar no jardim',exact:true}).click()
+ await page.locator('blockquote').waitFor()
+ await page.getByRole('button',{name:'Fechar',exact:true}).click()
+ await rehearsalAction(page,'Reiniciar primeira visita')
+ await startYear(page,false,true,'photo')
+ assert.equal(await page.locator('dialog blockquote').innerText(),'Primeiro dia de teste')
+ assert.deepEqual(errors,[],'A apresentação não gera erros no navegador')
+ await page.close()
+ console.log('primeira lembrança e exemplo oculto OK')
+}
+async function startYear(page,tapBackground=false,clock=false,expectedPhoto,dismiss=false){
+ const next=page.locator('#welcome button')
  const messages=new Set()
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   await next.waitFor()
-  assert.ok(!await start.isVisible())
+  assert.ok(await next.isDisabled(),'A frase tem um tempo reservado para leitura')
+  assert.equal(await page.locator('#welcome .touch-hint').isVisible(),false,'O convite só aparece após a leitura')
+  if(i===0){
+   await next.dispatchEvent('click')
+   assert.match(await next.innerText(),/Há um ano/,'Um toque antecipado não pula a frase')
+  }
+  if(clock)await page.clock.fastForward(4500)
+  await page.waitForFunction(()=>!document.querySelector('#welcome button').disabled)
   messages.add(await next.innerText())
+  const current=await page.locator('#welcome strong').innerText()
   if(tapBackground)await page.touchscreen.tap(190,680)
   else await next.click()
+  if(clock)await page.clock.fastForward(240)
+  if(i<3)await page.waitForFunction(text=>document.querySelector('#welcome strong')?.innerText!==text,current)
  }
- assert.equal(messages.size,3)
- await start.click()
+ assert.equal(messages.size,4)
+ assert.match([...messages].at(-1),/Vamos ver do início/)
+ await discoverFirstFlower(page,clock,expectedPhoto,dismiss)
 }
 async function enterGarden(page,tapBackground=false){
  await startYear(page,tapBackground)
@@ -39,10 +99,11 @@ async function checkReplay(browser){
  await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
  await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
  await page.goto('http://localhost:4173/?ensaio=1&v=1')
- await startYear(page)
+ await startYear(page,false,true,'sample')
  const button=name=>page.getByRole('button',{name,exact:true})
  await button('Pausar').waitFor()
- await page.getByText('19 de dezembro de 2025',{exact:true}).waitFor()
+ await page.locator('#replay time').waitFor()
+ assert.equal(await page.locator('#replay time').innerText(),'19 de dezembro de 2025')
  await page.screenshot({path:'qa/branca.png'})
  await page.clock.fastForward(10000)
  await button('Pausar').click()
@@ -78,7 +139,7 @@ async function checkReplay(browser){
  assert.ok(end.equals(await scene()),'Pular mostra o mesmo pôr do sol')
  await page.emulateMedia({reducedMotion:'reduce'})
  await page.reload()
- await startYear(page)
+ await startYear(page,false,true,'sample')
  await button('Explorar jardim').waitFor()
  assert.ok(end.equals(await scene()),'Movimento reduzido mostra o pôr do sol diretamente')
  await page.setViewportSize({width:1280,height:800})
@@ -90,6 +151,7 @@ async function checkReplay(browser){
  await page.locator('#prev').click()
  await page.locator('#date').click()
  await button('Ver do início').click()
+ await discoverFirstFlower(page,true,'sample')
  assert.ok(end.equals(await scene()),'A reprodução independe do zoom anterior')
  await page.keyboard.press('2')
  await page.clock.fastForward(100)
@@ -292,7 +354,7 @@ try{
 const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
 const full=!news&&!replay
 if(full||news)await checkNews(b)
-if(full||replay)await checkReplay(b)
+if(full||replay){await checkReplay(b);await checkFirstMemory(b)}
 if(full){
 await checkVisit(b)
 await checkGrowth(b)

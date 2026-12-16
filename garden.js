@@ -71,13 +71,17 @@ function anniversaryGlow(){
  map.colorSpace=T.SRGBColorSpace
  return new T.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false})
 }
-function goldenTulip(grid,x,y,z,seed){
+function petalRadius(radius,v,growth){
+ const closed=.035+.085*sin(PI*v)
+ return closed+(radius-closed)*growth
+}
+function goldenTulip(grid,x,y,z,seed,growth){
  for(let i=0;i<10;i++){
   const outer=i<5,angle=seed+i*PI*2/5+(outer?0:PI/5)
   grid(16,16,(u,v)=>{
    const arch=sin(PI*u),t=angle+(u-.5)*1.85
-   const radius=.035+(.29-.065*arch)*sin(v*2.65)+(outer?.21:.03)*v**4
-   const height=v*((outer?.38:.52)+.17*arch**2)
+   const radius=petalRadius(.035+(.29-.065*arch)*sin(v*2.65)+(outer?.21:.03)*v**4,v,growth)
+   const height=v*(.3+growth*((outer?.08:.22)+.17*arch**2))
    const rim=v===1||u===0||u===1
    const color=rim?'#fff5b0':v<.25?'#dc720c':v<.65?'#ffad0a':'#ffdb48'
    const light=rim?1.3:.52+.32*v+.35*arch+.48*Math.cos(8*u+angle)**8
@@ -85,9 +89,10 @@ function goldenTulip(grid,x,y,z,seed){
   })
  }
 }
-function plant(grid,x,z,seed,tulipColor,glow){
+function plant(grid,x,z,seed,tulipColor,glow,growth){
  const r=random(seed*761+77),y=ground(x,z),kind=glow||tulipColor?0:r(),tulip=kind<.56,lupine=kind>.84
- const s=(.73+r()*.55)*(glow||tulipColor?1.18:1),h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44
+ const size=.5+.5*growth
+ const s=(.73+r()*.55)*(glow||tulipColor?1.18:1)*size,h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44*size
  const X=x+lean,Y=y+h
  grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),'#79a043',.35+.42*v+.26*cos(u*6.28)])
  for(let i=0;i<5;i++){
@@ -98,16 +103,17 @@ function plant(grid,x,z,seed,tulipColor,glow){
  })
  }
  if(glow){
- goldenTulip(grid,X,Y,z,seed)
- glow.position.set(X,Y+.32,z)
- glow.scale.setScalar(1.86)
- return new T.Vector3(X,Y+.69,z)
+ goldenTulip(grid,X,Y,z,seed,growth)
+ const height=.3+.39*growth
+ glow.position.set(X,Y+height*.46,z)
+ glow.scale.setScalar(1.86*size)
+ return new T.Vector3(X,Y+height,z)
  }else if(tulip){
  const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#fff3ce','#ee4381'][Math.floor(r()*7)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
  grid(5,6,(u,v)=>{
- let t=a+(u-.5)*2.46,d=(.044+.138*sin(v*2.45)+v*(i%2?.058:.004))*s
+ let t=a+(u-.5)*2.46,d=petalRadius(.044+.138*sin(v*2.45)+v*(i%2?.058:.004),v,growth)*s
  return [X+cos(t)*d+lean*v*.45,Y+s*v*(.38+.068*sin(PI*u)+.026*(i%2)),z+sin(t)*d,color,.31+.72*v+.14*cos(t+2)+.22*sin(u*PI)-.085*(i%2)+(v===1?.18:0)]
  })
  }
@@ -116,13 +122,14 @@ function plant(grid,x,z,seed,tulipColor,glow){
  for(let i=0;i<(lupine?17:11);i++){
  let a=lupine?i*2.4:i*2*PI/11,d=lupine?.15*(1-i/26):.29
  grid(3,4,(u,v)=>{
- let w=(u-.5)*.15*sin(v*2.93),q=.03+d*v
- return [X+s*(cos(a)*q-sin(a)*w),Y+s*(lupine?i*.036+.1*v:.12*v-.055*v*v-.14*q*sin(a))-.45*Math.abs(w),z+s*(sin(a)*q+cos(a)*w),color,.55+v*.6+.1*cos(a)]
+ let w=(u-.5)*.15*sin(v*2.93),q=petalRadius(.03+d*v,v,growth)
+ const lift=(1-growth)*v*d
+ return [X+s*(cos(a)*q-sin(a)*w),Y+s*(lift+(lupine?i*.036+.1*v:.12*v-.055*v*v-.14*q*sin(a)))-.45*Math.abs(w),z+s*(sin(a)*q+cos(a)*w),color,.55+v*.6+.1*cos(a)]
  })
  }
  if(!lupine)grid(9,3,(u,v)=>[X+.093*s*cos(6.28*u)*cos(v*1.57),Y+.077*s*sin(v*1.57),z+.093*s*sin(6.28*u)*cos(v*1.57),'#ffad16',.67+.6*v])
  }
- return new T.Vector3(X,Y+(lupine?.62:tulip?.46:.13)*s,z)
+ return new T.Vector3(X,Y+(lupine?.62:tulip?.46:.13+.23*(1-growth))*s,z)
 }
 export function garden(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
@@ -144,7 +151,7 @@ export function garden(canvas){
  let k=positions.reduce((b,p,j)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(positions[b][0]-x,positions[b][1]-z)?j:b,0)
  ;[positions[i],positions[k]]=[positions[k],positions[i]]
  }
- let plants,bud,points=[],mode=0,dx=0,zoom=0,start=0
+ let plants,points=[],mode=0,dx=0,zoom=0
  function draw(){
  let w=innerWidth,h=innerHeight
  camera.aspect=w/h
@@ -170,11 +177,11 @@ export function garden(canvas){
  renderer.setSize(innerWidth,innerHeight);draw()
  }
  window.addEventListener('resize',resize)
- function show(days,memories,view,{year,length}){
+ function show(days,memories,view,{year,length,growth}){
  mode=view
- for(const obj of [plants,bud])if(obj){scene.remove(obj);obj.geometry.dispose();obj.material.dispose()}
+ if(plants){scene.remove(plants);plants.geometry.dispose();plants.material.dispose()}
  points=[]
- const all=batch(),last=batch()
+ const all=batch()
  const lights=[]
  for(let i=0;i<days;i++){
  const closing=i===length-1,opening=i===0&&year>1
@@ -186,27 +193,22 @@ export function garden(canvas){
  let [x,z]=positions[slot],rand=random(slot*91231+5312)
  if(slot===365){x=-.68;z=2.2}
  else if(slot===0){x=-1;z=0}
+ else if(slot===362){x=.56;z=2.05}
+ else if(slot===1){x=1.25;z=.65}
  else{
  x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
  }
  const node=memories.get(i)
  const glow=opening||closing?new T.Sprite(glowMaterial):null
- if(glow)lights.push({glow,lastDay:i===days-1})
+ if(glow)lights.push(glow)
  const color=i===0&&year===1?'#fffdf6':node?'#f84d78':null
- const point=plant(i===days-1?last.grid:all.grid,x,z,slot+1,color,glow)
+ const point=plant(all.grid,x,z,slot+1,color,glow,i===days-1?growth:1)
  if(node)points.unshift({point,node})
  }
- plants=all.mesh();bud=last.mesh();scene.add(plants,bud)
- for(const {glow,lastDay} of lights)(lastDay?bud:plants).add(glow)
+ plants=all.mesh()
+ for(const glow of lights)plants.add(glow)
+ scene.add(plants)
  resize()
- const id=++start,t=performance.now()
- function grow(now){
- if(start!==id)return
- let v=Math.min(1,(now-t)/900)
- bud.scale.y=1-(1-v)**3;draw()
- if(v<1)requestAnimationFrame(grow)
- }
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(grow)
  }
  function adjust(v){
  if(!v)dx=zoom=0

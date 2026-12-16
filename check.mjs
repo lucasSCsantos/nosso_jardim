@@ -1,5 +1,51 @@
 import {chromium} from 'playwright'
 import fs from 'node:fs'
+import assert from 'node:assert/strict'
+async function checkGrowth(browser){
+ const page=await browser.newPage({timezoneId:'Asia/Tokyo',viewport:{width:390,height:844},reducedMotion:'reduce'})
+ const at=time=>page.clock.setFixedTime(new Date('2026-12-16T'+time+':00-03:00'))
+ const scene=()=>page.screenshot({clip:{x:0,y:240,width:390,height:480}})
+ async function capture(hour){
+  await at(hour+':00')
+  await page.reload()
+  await page.getByText('16 de dezembro de 2026',{exact:true}).waitFor()
+  await page.screenshot({path:'qa/flor-'+hour+'.png'})
+  return scene()
+ }
+ await at('00:00')
+ await page.goto('http://localhost:4173/')
+ const bud=await capture('00')
+ const morning=await capture('09')
+ assert.ok(!bud.equals(morning),'O broto precisa crescer até as 9h')
+ await at('09:59')
+ assert.ok(morning.equals(await scene()),'A abertura só muda na hora cheia')
+ await at('10:00')
+ await page.waitForTimeout(1500)
+ const ten=await scene()
+ assert.ok(!ten.equals(morning),'Às 10h a flor precisa crescer sem recarregar')
+ await page.locator('#prev').click()
+ await page.locator('#date').click()
+ await page.locator('#latest').click()
+ assert.ok(ten.equals(await scene()),'Voltar para hoje recupera o estágio das 10h')
+ const mature=await capture('18')
+ assert.ok(!morning.equals(mature),'A flor ainda deve abrir depois das 9h')
+ assert.ok(mature.equals(await capture('23')),'A flor permanece aberta até o fim do dia')
+ await page.locator('#date').click()
+ await page.clock.setFixedTime(new Date('2026-12-17T03:00:00Z'))
+ await page.getByText('17 de dezembro de 2026',{exact:true}).waitFor({timeout:5000})
+ assert.equal(await page.getByLabel('Escolher data').inputValue(),'2026-12-17')
+ await page.locator('.close').click()
+ assert.match(await page.locator('#summary').textContent(),/^364 flores/)
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.locator('#prev').click()
+ assert.ok(mature.equals(await scene()),'O histórico exibe a flor madura imediatamente')
+ await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'))
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+ assert.equal(await page.locator('#date span').textContent(),'16 de dezembro de 2026')
+ assert.ok(mature.equals(await scene()),'A retomada preserva a seleção histórica')
+ await page.close()
+ console.log('crescimento OK')
+}
 function photoWidths(page){
  return page.locator('dialog img').evaluateAll(images=>Promise.all(images.map(async img=>{
   await img.decode()
@@ -9,6 +55,7 @@ function photoWidths(page){
 fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
+await checkGrowth(b)
 const p=await b.newPage()
 await p.clock.setFixedTime(new Date('2026-12-16T15:00:00Z'))
 p.on('pageerror',console.error)
@@ -155,6 +202,5 @@ if(fs.existsSync('qa/legacy/index.html')){
  console.log('protótipo OK')
 }
 }finally{await b.close()}
-import assert from 'node:assert/strict'
 
 

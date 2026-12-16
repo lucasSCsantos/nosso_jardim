@@ -17,7 +17,11 @@ const start=Date.parse(startDate),day=86400000
 const startYear=Number(startDate.slice(0,4))
 const index=d=>(Date.parse(d)-start)/day
 const timeZone='America/Sao_Paulo'
-const today=()=>index(new Date().toLocaleDateString('sv-SE',{timeZone}))
+const dayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone})
+const today=()=>index(dayFormatter.format(new Date()))
+const hourFormatter=new Intl.DateTimeFormat('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'})
+const hourNow=()=>Number(hourFormatter.format(new Date()))
+const bloomHour=18
 const iso=i=>new Date(start+i*day).toISOString().slice(0,10)
 const date=i=>new Date(start+i*day).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'UTC'})
 const first=year=>index((startYear+year-1)+startDate.slice(4))
@@ -26,9 +30,8 @@ const label=year=>year+'º jardim'
 function availableYear(){
  const day=today()
  const year=Number(iso(day).slice(0,4))-startYear+1
- const hour=new Date().toLocaleTimeString('pt-BR',{timeZone,hour:'2-digit',hourCycle:'h23'})
  const anniversary=first(year)
- return day>anniversary||(day===anniversary&&Number(hour)>=18)?year:Math.max(1,year-1)
+ return day>anniversary||(day===anniversary&&hourNow()>=bloomHour)?year:Math.max(1,year-1)
 }
 let opened=Math.min(Number(localStorage.opened)||1,availableYear())
 let year=Math.min(Number(localStorage.gardenYear)||1,opened)
@@ -150,6 +153,14 @@ $('#album').onclick=album
 function refreshCalendar(){
  const nav=$('dialog[open] nav')
  if(!nav)return
+ const input=$('dialog input')
+ const max=iso(lastDay(year))
+ if(input.max!==max){
+  if(input.value===input.max)input.value=max
+  input.max=max
+  input.onchange()
+ }
+ $('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
  const count=Math.min(opened+1,availableYear())
  if(nav.childElementCount===count)return
  nav.replaceChildren()
@@ -161,15 +172,12 @@ function refreshCalendar(){
   nav.append(button)
  }
 }
-setInterval(refreshCalendar,1000)
-document.addEventListener('visibilitychange',refreshCalendar)
 $('#date').onclick=()=>{
  popup('<h2>Dia no jardim</h2><nav></nav>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button><button class="link" id="entry"></button>')
- refreshCalendar()
- $('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
  const input=$('input')
  const sync=()=>$('#entry').textContent=visibleDays().includes(index(input.value))?'Abrir lembrança':'Adicionar lembrança'
  sync();input.onchange=sync
+ refreshCalendar()
  $('.action').onclick=()=>{if(input.reportValidity()&&input.value){current=index(input.value);render();modal.close()}}
  $('#latest').onclick=()=>selectYear(year)
  $('#entry').onclick=()=>{if(input.reportValidity()&&input.value)openDay(index(input.value))}
@@ -190,7 +198,8 @@ function render(){
  $('#summary').textContent=count+' '+(count===1?'flor':'flores')+' • '+label(year)
  $('#date span').textContent=date(current)
  $('#next').disabled=current>=lastDay(year);$('#prev').disabled=current<=first(year)
- field.show(count,map,mode,{year,length:first(year+1)-first(year)+1})
+ const growth=current===today()?Math.min(hourNow()/bloomHour,1):1
+ field.show(count,map,mode,{year,length:first(year+1)-first(year)+1,growth})
  if(mode===2){
  const j=first(year)+Math.max(...map.keys())
  $('#stage').innerHTML=!map.size?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
@@ -201,8 +210,21 @@ function render(){
 $('#prev').onclick=()=>{current--;render()}
 $('#next').onclick=()=>{current++;render()}
 for(const [id,v] of [['plus',.12],['minus',-.12],['reset',0]])$('#'+id).onclick=()=>field.adjust(v)
-let last=today()
-setInterval(()=>{let now=today();if(now!==last){if(current===last)current=lastDay(year);last=now;render()}},30000)
+let last=today(),lastHour=hourNow()
+function refreshTime(){
+ const now=today(),hour=hourNow()
+ if(now===last&&hour===lastHour)return
+ const changedDay=now!==last
+ if(changedDay&&current===last)current=lastDay(year)
+ last=now
+ lastHour=hour
+ if(changedDay||current===now)render()
+ refreshCalendar()
+}
+setInterval(refreshTime,1000)
+document.addEventListener('visibilitychange',refreshTime)
+window.addEventListener('pageshow',refreshTime)
+window.addEventListener('focus',refreshTime)
 let audio,timer
 $('#sound').onclick=()=>{
  if(audio){clearInterval(timer);audio.close();audio=null}

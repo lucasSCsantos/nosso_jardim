@@ -209,7 +209,11 @@ function openDay(i,{letterOwner,preview=false}={}){
  }
  if(editButton)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
  if(!preview&&unread(item)){
-  localStorage.setItem(readKey(item),item.updates)
+  try{
+   localStorage.setItem(readKey(item),item.updates)
+  }catch{
+   modal.insertAdjacentHTML('beforeend','<small role="alert">Não foi possível marcar esta lembrança como lida.</small>')
+  }
   refreshNews()
  }
 }

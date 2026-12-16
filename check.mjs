@@ -289,9 +289,11 @@ async function checkNews(browser){
 fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-if(!process.argv.includes('--replay'))await checkNews(b)
-if(!process.argv.includes('--news'))await checkReplay(b)
-if(!process.argv.includes('--replay')&&!process.argv.includes('--news')){
+const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
+const full=!news&&!replay
+if(full||news)await checkNews(b)
+if(full||replay)await checkReplay(b)
+if(full){
 await checkVisit(b)
 await checkGrowth(b)
 const p=await b.newPage()

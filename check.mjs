@@ -12,6 +12,15 @@ async function rehearsalAction(page,name){
  await page.getByText('Ensaio',{exact:true}).click()
  await page.getByRole('button',{name,exact:true}).click()
 }
+async function enterNextGarden(page,clock=false){
+ const welcome=page.getByRole('dialog',{name:/Boas-vindas ao/})
+ await welcome.waitFor()
+ await welcome.getByText('Todos os dias, uma nova flor vai nascer aqui.',{exact:true}).waitFor()
+ await welcome.getByText(/acompanhar cada brotinho crescer e se abrir/).waitFor()
+ if(clock)await page.clock.fastForward(3000)
+ await welcome.getByRole('button',{name:/Entrar no \d+º jardim/}).click()
+ await welcome.waitFor({state:'detached'})
+}
 async function checkPresentationLayout(browser){
  const problems=[]
  for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
@@ -138,6 +147,7 @@ async function checkFirstMemory(browser){
  await page.getByRole('button',{name:'Fechar',exact:true}).click()
  await page.getByRole('heading',{name:'Meu amor,',exact:true}).waitFor()
  await page.getByRole('button',{name:'Abrir o próximo jardim',exact:true}).click()
+ await enterNextGarden(page,true)
  assert.equal(await page.locator('#summary').innerText(),'1 flor • 2º jardim')
  assert.deepEqual(errors,[],'A apresentação não gera erros no navegador')
  await page.close()
@@ -252,6 +262,11 @@ async function checkReplay(browser){
  await button('Fechar').click()
  await button('Ler carta do 1º jardim').click()
  await button('Abrir o próximo jardim').click()
+ await page.getByRole('dialog',{name:'Boas-vindas ao 2º jardim'}).waitFor()
+ await page.keyboard.press('Escape')
+ assert.ok(await page.getByRole('heading',{name:'Meu amor,',exact:true}).isVisible(),'Cancelar conserva a carta e o jardim anterior')
+ await button('Abrir o próximo jardim').click()
+ await enterNextGarden(page,true)
  assert.equal(await page.locator('#summary').innerText(),'1 flor • 2º jardim')
  assert.equal(await button('Ler carta do 1º jardim').count(),0)
  await page.close()
@@ -350,6 +365,55 @@ async function checkGrowth(browser){
  await page.close()
  console.log('crescimento OK')
 }
+async function checkAnnualGardens(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ const errors=[]
+ page.on('pageerror',error=>errors.push(error.message))
+ const at=async value=>{
+  await page.clock.setFixedTime(new Date(value))
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+ }
+ const scene=()=>page.screenshot({clip:{x:0,y:240,width:390,height:480},animations:'disabled'})
+ async function chooseYear(name){
+  await page.locator('#date').click()
+  await page.getByRole('button',{name,exact:true}).click()
+ }
+ async function chooseDay(value){
+  await page.locator('#date').click()
+  await page.getByLabel('Escolher data').fill(value)
+  await page.getByRole('button',{name:'Ver jardim',exact:true}).click()
+ }
+ await page.clock.setFixedTime(new Date('2026-12-20T03:00:00Z'))
+ await page.goto('http://localhost:4173/?ensaio=preparar')
+ await page.locator('#summary').waitFor()
+ await chooseDay('2025-12-20')
+ const original=await scene()
+ await chooseYear('Abrir 2º jardim')
+ assert.equal(await page.locator('#summary').innerText(),'2 flores • 2º jardim')
+ const bud=await scene()
+ await page.screenshot({path:'qa/segundo-jardim-broto.png',animations:'disabled'})
+ await at('2026-12-20T15:00:00Z')
+ const growing=await scene()
+ assert.ok(!sameScene(bud,growing),'O modelo do segundo ano cresce ao longo do dia')
+ await at('2026-12-20T21:00:00Z')
+ const second=await scene()
+ assert.ok(!sameScene(growing,second),'A nova flor termina de se abrir')
+ assert.ok(!sameScene(original,second),'O segundo jardim tem identidade própria')
+ await page.screenshot({path:'qa/segundo-jardim.png',animations:'disabled'})
+ await at('2026-12-21T03:00:00Z')
+ assert.equal(await page.locator('#summary').innerText(),'3 flores • 2º jardim')
+ await at('2027-12-20T21:00:00Z')
+ await chooseYear('Abrir 3º jardim')
+ assert.equal(await page.locator('#summary').innerText(),'2 flores • 3º jardim')
+ assert.ok(!sameScene(second,await scene()),'O terceiro ano ganha outra tonalidade e outra flor')
+ await page.screenshot({path:'qa/terceiro-jardim.png',animations:'disabled'})
+ await chooseYear('1º jardim')
+ await chooseDay('2025-12-20')
+ assert.ok(sameScene(original,await scene()),'Voltar ao primeiro jardim recupera suas cores e flores')
+ assert.deepEqual(errors,[])
+ await page.close()
+ console.log('identidade anual, restauração e crescimento OK')
+}
 function photoWidths(page){
  return page.locator('dialog img').evaluateAll(images=>Promise.all(images.map(async img=>{
   await img.decode()
@@ -440,7 +504,9 @@ let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader
 try{
 const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
 const presentation=process.argv.includes('--presentation')
-const full=!news&&!replay&&!presentation
+const years=process.argv.includes('--years')
+const full=!news&&!replay&&!presentation&&!years
+if(full||years)await checkAnnualGardens(b)
 if(full||presentation)await checkPresentationLayout(b)
 if(full||news)await checkNews(b)
 if(full||replay){await checkReplay(b);await checkFirstMemory(b)}
@@ -633,6 +699,7 @@ assert.equal(await p.locator('blockquote').innerText(),'Encerramento')
 assert.deepEqual(await photoWidths(p),[512])
 await p.locator('.close').click()
 await p.getByRole('button',{name:'Ir para o 2º jardim'}).click()
+await enterNextGarden(p)
 assert.equal(await p.locator('#summary').innerText(),'1 flor • 2º jardim')
 await rehearsalAction(p,'Sair do ensaio')
 await enterGarden(p)

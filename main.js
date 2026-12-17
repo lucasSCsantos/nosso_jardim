@@ -9,11 +9,13 @@ import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronR
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
-import {firstVisit,playYear,revealControl} from './visit'
+import {firstVisit,playYear,revealControl,introduceGarden} from './visit'
+import {gardenTheme} from './themes'
 const $=q=>document.querySelector(q)
 const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
 paint($('#sky'))
+let skyYear=1
 const {now:visitTime,replay}=await firstVisit($('#welcome'))
 $('#experience').replaceWith($('#experience').content)
 const field=garden($('#garden'))
@@ -226,10 +228,15 @@ function openLetter(owner,exit){
   returnToLetter=()=>openLetter(owner,exit)
   openDay(anniversary,{letterOwner:owner})
  }
- $('#nextGarden').onclick=()=>{
-  returnFocus=null
-  exit?.()
-  selectYear(next)
+ $('#nextGarden').onclick=async event=>{
+  const button=event.currentTarget
+  button.disabled=true
+  await introduceGarden(next,()=>{
+   returnFocus=null
+   exit?.()
+   selectYear(next)
+  },gardenTheme(next).paper)
+  button.disabled=false
  }
 }
 function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
@@ -450,12 +457,20 @@ $('#date').onclick=()=>{
   replayButton.textContent='Ver do início'
   replayButton.onclick=()=>{
    modal.close()
+   paint($('#sky'))
+   skyYear=1
    playYear(field,first(2)+1,date,render,openLetter,openFirstPhoto)
   }
   modal.append(replayButton)
  }
 }
 function render(){
+ if(skyYear!==year){
+  const theme=gardenTheme(year)
+  paint($('#sky'),theme)
+  document.body.style.setProperty('--garden-floor',theme.floor)
+  skyYear=year
+ }
  refreshNews()
  document.body.classList.toggle('aerial',mode===1)
  const map=new Map()

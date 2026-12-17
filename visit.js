@@ -14,6 +14,34 @@ export function revealControl(control){
  })
 }
 
+export async function introduceGarden(year,enter,paper){
+ const welcome=document.createElement('dialog')
+ welcome.className='year-welcome'
+ welcome.setAttribute('aria-label','Boas-vindas ao '+year+'º jardim')
+ welcome.style.setProperty('--welcome-paper',paper)
+ welcome.innerHTML='<img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Entrar no '+year+'º jardim</button>'
+ document.body.append(welcome)
+ const button=welcome.querySelector('button')
+ welcome.showModal()
+ revealControl(welcome)
+ const timer=setTimeout(()=>{revealControl(button);button.focus({preventScroll:true})},2800)
+ const proceed=await new Promise(resolve=>{
+  button.onclick=()=>resolve(true)
+  welcome.oncancel=event=>{event.preventDefault();resolve(false)}
+ })
+ clearTimeout(timer)
+ button.disabled=true
+ if(proceed){
+  enter()
+  await welcome.animate([{opacity:1},{opacity:0}],{
+   duration:matchMedia('(prefers-reduced-motion: reduce)').matches?200:700,easing:'ease-in-out',fill:'forwards'
+  }).finished
+ }
+ welcome.close()
+ welcome.remove()
+ if(proceed)document.querySelector('#garden').focus({preventScroll:true})
+}
+
 async function introduction(welcome){
  const button=document.createElement('button')
  welcome.querySelector('#waiting').replaceWith(button)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {gardenTheme} from './themes'
 const {sin,cos,PI}=Math
 const random=s=>()=> (s=s*16807%2147483647)/2147483647
 function batch(){
@@ -23,22 +24,22 @@ function batch(){
 }
 const path=z=>1.45*sin(z*.62-.45)
 const ground=(x,z)=>.13*sin(x*.98+z*.4)+.12*cos(z*1.4-x*.38)+.022*x*x
-function land(){
+function land(theme){
  const {grid,mesh}=batch(),r=random(422)
  grid(130,115,(u,v)=>{
  let x=u*28-14,z=v*22-13
- return [x,ground(x,z),z,'#809441',.51+.17*sin(x+z)+r()*.18]
+ return [x,ground(x,z),z,theme.ground,.51+.17*sin(x+z)+r()*.18]
  })
  for(let i=0;i<26500;i++){
  let x=24*r()-12,z=r()*19-12,y=ground(x,z)-.025,a=r()*6.28,h=.08+r()*.27
- let c=['#98b83e','#aebd50','#6a9437','#497930','#ced564'][i%5]
+ let c=theme.grass[i%5]
  grid(1,2,(u,v)=>[x+.09*(u-.5)*(1-v)+cos(a)*v*v*.17,y+h*v,z+sin(a)*v*v*.17,c,.31+v*.82])
  }
  for(let i=0;i<26;i++){
  let z=7-i*.72,x=path(z),y=ground(x,z),s=.51+r()*.26
  grid(9,3,(u,v)=>{
  const a=u*PI*2,d=v===1?0:v>.4?.84:1
- return [x+s*d*cos(a),y+[-.16,.127,.19,.214][v*3],z+.44*d*sin(a),'#dbc092',[.26,.54,.93,1][v*3]]
+ return [x+s*d*cos(a),y+[-.16,.127,.19,.214][v*3],z+.44*d*sin(a),theme.stone,[.26,.54,.93,1][v*3]]
  })
  }
  return mesh()
@@ -81,17 +82,30 @@ function goldenTulip(grid,x,y,z,seed,growth){
   })
  }
 }
-function plant(grid,x,z,seed,tulipColor,glow,growth){
- const r=random(seed*761+77),y=ground(x,z),kind=glow||tulipColor?0:r(),tulip=kind<.56,lupine=kind>.84
+function annualFlower(grid,x,y,z,s,seed,growth,theme){
+ const {petals,layers,curl}=theme.flower
+ for(let layer=0;layer<layers;layer++)for(let i=0;i<petals;i++){
+  const angle=seed+(i+layer*.5)*2*PI/petals
+  grid(5,8,(u,v)=>{
+   const spread=petalRadius(.025+(.34-layer*.055)*v,v,growth)*s
+   const width=(u-.5)*.19*s*Math.pow(sin(v*PI),.7)*growth
+   const lift=(1-growth)*.32*v+curl*v*v+layer*.045-.085*sin(v*PI)
+   return [x+cos(angle)*spread-sin(angle)*width,y+s*lift,z+sin(angle)*spread+cos(angle)*width,theme.petals[(layer+seed)%theme.petals.length],.58+.48*sin(u*PI)+.18*v]
+  })
+ }
+ grid(12,4,(u,v)=>[x+.075*s*cos(u*2*PI)*cos(v*PI/2),y+.065*s*sin(v*PI/2),z+.075*s*sin(u*2*PI)*cos(v*PI/2),'#edbd5b',.65+.45*v])
+}
+function plant(grid,x,z,seed,tulipColor,glow,growth,theme,annual=false){
+ const r=random(seed*761+77),y=ground(x,z),kind=glow||tulipColor?0:r(),tulip=!annual&&kind<.56,lupine=!annual&&kind>.84
  const size=.5+.5*growth
  const s=(.73+r()*.55)*(glow||tulipColor?1.18:1)*size,h=(lupine?1.35:tulip?1.1:.9)*s,lean=(r()-.5)*.44*size
  const X=x+lean,Y=y+h
- grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),'#79a043',.35+.42*v+.26*cos(u*6.28)])
+ grid(5,2,(u,v)=>[x+lean*v+.022*cos(u*6.28),y+v*h,z+.022*sin(u*6.28),theme.stem,.35+.42*v+.26*cos(u*6.28)])
  for(let i=0;i<5;i++){
  let a=i*2.4+seed,l=h*(.48+r()*.42),b=.24+r()*.48
  grid(2,6,(u,v)=>{
  let w=(u-.5)*.28*s*Math.pow(sin(v*PI),.65),d=v*(.21+b*v)*s
- return [x+cos(a)*d-sin(a)*w,y+l*v*(1.32-v*.54)-Math.abs(w)*.46,z+sin(a)*d+cos(a)*w,i%2?'#99b94b':'#57933e',.22+v*.94+(u===.5?.17:0)]
+ return [x+cos(a)*d-sin(a)*w,y+l*v*(1.32-v*.54)-Math.abs(w)*.46,z+sin(a)*d+cos(a)*w,theme.leaves[i%2],.22+v*.94+(u===.5?.17:0)]
  })
  }
  if(glow){
@@ -100,8 +114,10 @@ function plant(grid,x,z,seed,tulipColor,glow,growth){
  glow.position.set(X,Y+height*.46,z)
  glow.scale.setScalar(1.86*size)
  return new T.Vector3(X,Y+height,z)
+ }else if(annual){
+ annualFlower(grid,X,Y,z,s,seed,growth,theme)
  }else if(tulip){
- const color=tulipColor||['#ff647b','#f64554','#ff9ea9','#ffbd58','#ff7861','#e797ce','#ee4381'][Math.floor(r()*7)]
+ const color=tulipColor||theme.petals[Math.floor(r()*theme.petals.length)]
  for(let i=0;i<6;i++){
  const a=seed+i*PI/3
  grid(5,6,(u,v)=>{
@@ -110,7 +126,7 @@ function plant(grid,x,z,seed,tulipColor,glow,growth){
  })
  }
  }else{
- let color=lupine?(seed%2?'#bb91ec':'#9462ce'):(seed%3?'#fff9e7':'#ffc331')
+ let color=theme.flower?theme.petals[seed%theme.petals.length]:lupine?(seed%2?'#bb91ec':'#9462ce'):(seed%3?'#fff9e7':'#ffc331')
  for(let i=0;i<(lupine?17:11);i++){
  let a=lupine?i*2.4:i*2*PI/11,d=lupine?.15*(1-i/26):.29
  grid(3,4,(u,v)=>{
@@ -127,7 +143,8 @@ export function garden(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,60)
  scene.fog=new T.FogExp2(0xfff5d9,.038)
- scene.add(land())
+ let terrain=land(gardenTheme()),terrainYear=1
+ scene.add(terrain)
  const glowMaterial=anniversaryGlow()
  const positions=[]
  for(let row=0;row<19;row++)for(let col=-10;col<=10;col++){
@@ -245,6 +262,15 @@ export function garden(canvas){
  }
  function rebuild(index){
  const {days,memories,view,calendar:{year,length,today,growth}}=viewState
+ const theme=gardenTheme(year)
+ if(terrainYear!==year){
+  scene.remove(terrain)
+  terrain.geometry.dispose();terrain.material.dispose()
+  terrain=land(theme)
+  scene.add(terrain)
+  terrainYear=year
+ }
+ scene.fog.color.set(theme.fog)
  mode=view
  for(const mesh of [plants,selected?.mesh]){
   if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}
@@ -275,9 +301,10 @@ export function garden(canvas){
  const glow=opening||closing?new T.Sprite(glowMaterial):null
  const flower=i===index||sequence&&i===0?batch():all
  const start=flower.vertexCount
- const color=i===0&&year===1?'#fffdf6':node||i===index?'#f84d78':null
+ const color=i===0&&year===1?'#fffdf6':node||i===index?(year===1?'#f84d78':theme.petals[0]):null
  const stage=i===today?growth:1
- const point=plant(flower.grid,x,z,slot+1,color,glow,stage)
+ const annual=year>1&&!opening&&!closing&&(i===1||i%7===1)
+ const point=plant(flower.grid,x,z,slot+1,color,glow,stage,theme,annual)
  if(sequence&&i===0){
   const mesh=flower.mesh()
   scene.add(mesh)
@@ -291,7 +318,7 @@ export function garden(canvas){
    const bud=batch()
    sequence.glow=glow
    sequence.fullLight=glow.position.clone()
-   plant(bud.grid,x,z,slot+1,color,glow,0)
+   plant(bud.grid,x,z,slot+1,color,glow,0,theme,annual)
    sequence.budLight=glow.position.clone()
    mesh.geometry.morphAttributes.position=[new T.Float32BufferAttribute(bud.positions,3)]
    mesh.updateMorphTargets()

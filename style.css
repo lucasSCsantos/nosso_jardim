@@ -60,7 +60,10 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 .print .story-next[hidden]{display:flex;visibility:hidden;animation:none}
 .print:has(.story-next) .copy{padding-bottom:12px}
 dialog.correspondence{width:min(96vw,440px);max-height:94dvh;padding:40px 12px 12px;background:transparent;border-radius:0;overflow-x:hidden;isolation:isolate;animation:none}
-dialog.year-welcome[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--welcome-paper,#faf2df);animation:none}
+dialog.year-welcome[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--welcome-paper,#faf2df);animation:none;isolation:isolate;overflow-x:hidden}
+.year-welcome .year-sky{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.year-welcome:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,var(--welcome-paper),transparent 78%);opacity:.9;pointer-events:none}
+@media(max-width:720px){.year-welcome .year-sky{width:140%;left:-20%}}
 .year-welcome img{width:76px;max-height:none;border-radius:0;transform:rotate(-10deg);margin-bottom:4px}
 .year-welcome h2{font:600 clamp(38px,7vw,58px)/1.06 'Cormorant Garamond',serif;margin:0 0 6px;text-wrap:balance}
 .year-welcome p{max-width:370px;font-size:clamp(16px,2.4vw,19px);line-height:1.5;text-wrap:pretty}

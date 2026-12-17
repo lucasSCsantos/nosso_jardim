@@ -235,7 +235,7 @@ function openLetter(owner,exit){
    returnFocus=null
    exit?.()
    selectYear(next)
-  },gardenTheme(next).paper)
+  })
   button.disabled=false
  }
 }

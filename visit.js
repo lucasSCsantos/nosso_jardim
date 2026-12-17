@@ -1,3 +1,5 @@
+import {paint} from './sky'
+import {gardenTheme} from './themes'
 const premiere=Date.parse('2026-12-19T18:00:00-03:00')
 const messages=[
  'Há um ano, eu te fiz uma pergunta.',
@@ -14,12 +16,14 @@ export function revealControl(control){
  })
 }
 
-export async function introduceGarden(year,enter,paper){
+export async function introduceGarden(year,enter){
+ const theme=gardenTheme(year)
  const welcome=document.createElement('dialog')
  welcome.className='year-welcome'
  welcome.setAttribute('aria-label','Boas-vindas ao '+year+'º jardim')
- welcome.style.setProperty('--welcome-paper',paper)
- welcome.innerHTML='<img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Entrar no '+year+'º jardim</button>'
+ welcome.style.setProperty('--welcome-paper',theme.paper)
+ welcome.innerHTML='<canvas class="year-sky" aria-hidden="true"></canvas><img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Entrar no '+year+'º jardim</button>'
+ paint(welcome.querySelector('canvas'),theme)
  document.body.append(welcome)
  const button=welcome.querySelector('button')
  welcome.showModal()

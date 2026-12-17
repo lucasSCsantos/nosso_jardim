@@ -6,7 +6,7 @@ import './style.css'
 import './picker.css'
 import './controls.css'
 import picker from './picker.html?raw'
-import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw} from 'lucide'
+import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,FlipVertical2,RotateCcw} from 'lucide'
 import {settings,loadSettings} from './preferences'
 import {attachment,preparePhoto} from './attachment'
 import {parse} from 'exifr'
@@ -17,7 +17,7 @@ import {polaroid} from './polaroid'
 import {firstVisit,playYear,revealControl,introduceGarden} from './visit'
 import {gardenTheme} from './themes'
 const $=q=>document.querySelector(q)
-const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw}})
+const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,FlipVertical2,RotateCcw}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
 const hosted=import.meta.env.MODE==='private'
 const admin=/^\/admin\/?$/.test(location.pathname)
@@ -319,7 +319,7 @@ function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
  const note='<small>'+label(owner)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
- const frame='<figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time>'+note+'</div></figure>'
+ const frame='<button class="flip" aria-label="Ver verso da foto" title="Ver verso da foto">'+icon('flip-vertical-2')+'</button><figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time>'+note+'</div></figure>'
  const editButton=item.demo||letterOwner?'':'<button class="action">Editar lembrança</button>'
  popup((photo?frame+controls:'<h2>'+date(i)+'</h2>'+note)+editButton,photo)
  $('blockquote').textContent=item.text

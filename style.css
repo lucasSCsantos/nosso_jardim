@@ -175,7 +175,9 @@ dialog.print{width:min(95vw,452px);max-height:98dvh;margin:auto 10vw auto auto;b
 dialog.print[open]{display:flex;flex-direction:column;animation:none;opacity:var(--reveal,1);transform:translateY(calc((1 - var(--reveal,1))*16px))}
 .print::backdrop{background:#16241024;backdrop-filter:none}
 body:has(dialog.print[open]) :is(header,aside,footer,main,#stage,#pins,.proto-picker){visibility:hidden}
-.print .close{z-index:1;background:#fff;box-shadow:0 2px 10px #23271333;top:9px;right:13px}
+.print :is(.close,.flip){position:absolute;z-index:1;background:#fff;box-shadow:0 2px 10px #23271333;top:9px;right:13px}
+.print .flip{right:auto;left:13px;display:grid;place-items:center}
+.print:not(:has(figure.lit)) .flip,.print:has(.unavailable-photo) .flip{display:none}
 .print figure{margin:0;position:relative;isolation:isolate;display:flex;min-height:0}
 .print figure:not(.lit){background:#fff}
 .print canvas{position:absolute;inset:-32px;width:calc(100% + 64px);height:calc(100% + 64px);pointer-events:none;filter:drop-shadow(2px 10px 10px #1f241c50) drop-shadow(0 2px 2px #38291430)}

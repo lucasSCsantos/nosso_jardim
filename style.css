@@ -57,6 +57,7 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #continueStory{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;animation-name:flower-hint}
 .discovering .dock{display:none}
 .print .story-next{font-size:14px;gap:10px}
+.print .story-next[hidden]{display:flex;visibility:hidden;animation:none}
 .print:has(.story-next) .copy{padding-bottom:12px}
 dialog.correspondence{width:min(96vw,440px);max-height:94dvh;padding:40px 12px 12px;background:transparent;border-radius:0;overflow-x:hidden;isolation:isolate;animation:none}
 .correspondence::backdrop{background:#19271994;backdrop-filter:blur(7px)}
@@ -170,6 +171,7 @@ body:has(dialog.print[open]) :is(header,aside,footer,main,#stage,#pins,.proto-pi
 .sequence{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;width:fit-content;border-radius:28px;background:#fffcf1}
 @media(max-width:760px) and (orientation:portrait){
  dialog.print{margin:auto auto 0;max-height:76dvh;width:min(100vw,422px);padding:32px}
+ dialog.print:has(.story-next){margin-bottom:4dvh}
  .print img{height:min(29dvh,310px)}
 }
 @media(orientation:landscape) and (max-width:980px){

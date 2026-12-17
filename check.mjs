@@ -208,7 +208,7 @@ async function checkReplay(browser){
  await page.screenshot({path:'qa/dourada.png'})
  const scene=async()=>{
   await page.mouse.move(0,0)
-  return page.screenshot({clip:{x:0,y:140,width:390,height:560},style:'#readLetter{outline:none}'})
+  return page.screenshot({clip:{x:0,y:140,width:390,height:560},style:'#readLetter{outline:none}',animations:'disabled'})
  }
  const end=await scene()
  await page.mouse.click(195,422)

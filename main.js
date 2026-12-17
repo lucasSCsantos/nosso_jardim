@@ -9,7 +9,7 @@ import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronR
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
-import {firstVisit,playYear} from './visit'
+import {firstVisit,playYear,revealControl} from './visit'
 const $=q=>document.querySelector(q)
 const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
@@ -193,6 +193,10 @@ function popup(html,photo=false){
  if(!modal.open)modal.showModal()
  else $('.close').focus({preventScroll:true})
  modal.scrollTop=0
+ if($('#replay')){
+  revealControl($('.close'))
+  modal.querySelectorAll('.sequence,.letter-actions').forEach(revealControl)
+ }
 }
 modal.onclick=e=>{
  if(e.target!==modal)return
@@ -265,7 +269,7 @@ function openFirstPhoto(done){
  button.textContent='Continuar nossa história'
  button.hidden=true
  modal.append(button)
- const timer=setTimeout(()=>{button.hidden=false},2400)
+ const timer=setTimeout(()=>revealControl(button),2400)
  button.onclick=()=>{advance=true;closePopup()}
  const closed=afterPopupClose
  afterPopupClose=()=>{clearTimeout(timer);closed()}

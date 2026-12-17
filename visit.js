@@ -6,6 +6,14 @@ const messages=[
  'Vamos ver do início?'
 ]
 
+export function revealControl(control){
+ control.hidden=false
+ const opacity=control.matches(':disabled')?getComputedStyle(control).opacity:1
+ control.animate([{opacity:0},{opacity}],{
+  duration:matchMedia('(prefers-reduced-motion: reduce)').matches?200:700,easing:'ease-in-out'
+ })
+}
+
 async function introduction(welcome){
  const button=document.createElement('button')
  welcome.querySelector('#waiting').replaceWith(button)
@@ -28,7 +36,7 @@ async function introduction(welcome){
   hint.hidden=true
   button.append(hint)
   await new Promise(resolve=>setTimeout(resolve,Math.max(2200,message.split(' ').length*280)))
-  hint.hidden=false
+  revealControl(hint)
   button.disabled=false
   button.classList.add('ready')
   await new Promise(resolve=>button.onclick=resolve)
@@ -90,6 +98,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  document.body.append(document.querySelector('#yearScene').content.cloneNode(true))
  const panel=document.querySelector('#replay')
  const [pause,skip,repeat,explore]=panel.querySelectorAll('.dock button')
+ const dock=panel.querySelector('.dock')
  const time=panel.querySelector('time')
  const letter=panel.querySelector('#readLetter')
  const firstFlower=panel.querySelector('#firstFlower')
@@ -117,7 +126,9 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   show()
   pause.hidden=skip.hidden=true
   repeat.hidden=reduced.matches
-  explore.hidden=letter.hidden=false
+  explore.hidden=false
+  revealControl(dock)
+  revealControl(letter)
   letter.focus({preventScroll:true})
  }
  function tick(){
@@ -157,6 +168,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   paused=false
   repeat.hidden=explore.hidden=letter.hidden=true
   pause.hidden=skip.hidden=false
+  revealControl(dock)
   pause.textContent='Pausar'
   pause.focus({preventScroll:true})
   resume()
@@ -177,7 +189,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   firstPhoto(advance=>{
    firstFlower.remove()
    if(advance)return start()
-   continueStory.hidden=false
+   revealControl(continueStory)
    continueStory.focus({preventScroll:true})
   })
  }
@@ -210,8 +222,9 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   else{
    firstFlower.disabled=false
    firstFlower.classList.add('inviting')
+   revealControl(firstFlower)
    firstFlower.focus({preventScroll:true})
-   hintTimer=setTimeout(()=>{flowerHint.hidden=false},6000)
+   hintTimer=setTimeout(()=>revealControl(flowerHint),6000)
   }
  }
  sprout(born)

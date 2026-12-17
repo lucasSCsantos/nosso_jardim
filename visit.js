@@ -12,13 +12,128 @@ export function revealControl(control){
  })
 }
 
-export async function introduceGarden(year,enter){
+async function crossGarden(field){
+ const messages=[
+  'Assim ficou o nosso primeiro jardim.',
+  'Deixamos uma página em branco.',
+  'Aqui começa o nosso segundo jardim.',
+  'Todos os dias, uma nova flor vai nascer aqui.',
+  'Volte quando quiser para acompanhar cada brotinho crescer e se abrir.'
+ ]
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const panel=document.createElement('dialog')
+ panel.className='crossing'
+ panel.setAttribute('aria-label','Passagem para o segundo jardim')
+ panel.innerHTML='<strong aria-live="polite"></strong><button class="skip">Pular</button><button class="touch-hint" hidden></button>'
+ const title=panel.querySelector('strong')
+ const skip=panel.querySelector('.skip'),next=panel.querySelector('.touch-hint')
+ const sky=document.createElement('canvas')
+ paint(sky,gardenTheme(2))
+ const trip=field.beginCrossing()
+ document.body.append(panel)
+ document.body.classList.add('crossing-active')
+ panel.showModal()
+ let frame,timer,position=0
+ function move(progress){
+  if(!sky.isConnected&&progress>=.5)document.querySelector('#sky').after(sky)
+  document.body.style.setProperty('--sunset-left',Math.max(0,1-2*progress))
+  panel.style.setProperty('--flash',reduced.matches?0:Math.min(1,Math.max(0,1.25-Math.abs(progress-.5)*9))**2)
+  trip.move(progress)
+  position=progress
+ }
+ function animate(duration,update,done){
+  const start=performance.now()
+  function tick(now){
+   const t=reduced.matches?1:Math.min(1,Math.max(0,(now-start)/duration))
+   update(t)
+   if(t<1)frame=requestAnimationFrame(tick)
+   else done()
+  }
+  tick(start)
+ }
+ try{
+  for(let i=0;i<messages.length;i++){
+   const last=i===messages.length-1
+   if(i===3){
+    panel.classList.add('arrival')
+    panel.setAttribute('aria-label','Boas-vindas ao 2º jardim')
+   }
+   title.textContent=messages[i]
+   revealControl(title)
+   next.hidden=true
+   next.textContent=last?'Ver o 2º jardim':'Toque para continuar'
+   skip.hidden=i>=3
+   const action=await new Promise(resolve=>{
+    panel.oncancel=e=>{e.preventDefault();resolve('cancel')}
+    panel.onclick=e=>{
+     if(e.target===skip)resolve('skip')
+     else if(!next.hidden&&(!last||e.target===next))resolve('next')
+    }
+    const ready=()=>{
+     revealControl(next)
+     next.focus({preventScroll:true})
+    }
+    const reading=Math.max(2200,messages[i].split(' ').length*280)
+    if(i<3){
+     // Cada pausa fica fora do clarão que encobre a troca dos jardins.
+     const from=position,to=[.25,.36,1][i]
+     animate([3100,2300,4100][i],t=>move(from+(to-from)*t*t*(3-2*t)),()=>{
+      if(i===2)trip.hold()
+      if(reduced.matches)timer=setTimeout(ready,reading)
+      else ready()
+     })
+    }else timer=setTimeout(ready,reading)
+   })
+   cancelAnimationFrame(frame)
+   clearTimeout(timer)
+   panel.onclick=null
+   if(action==='cancel')return false
+   if(action==='skip'){
+    move(1)
+    trip.hold()
+    i=2
+   }
+  }
+  panel.oncancel=e=>e.preventDefault()
+  next.hidden=title.hidden=true
+  await new Promise(resolve=>animate(2300,t=>{
+   panel.style.opacity=1-Math.min(1,t*3)
+   trip.retreat(t)
+  },resolve))
+  return true
+ }finally{
+  panel.close()
+  panel.remove()
+  document.body.classList.remove('crossing-active')
+  document.body.style.removeProperty('--sunset-left')
+  sky.remove()
+  trip.finish()
+ }
+}
+
+export async function introduceGarden(year,field,enter){
+ if(year===2){
+  if(await crossGarden(field)){
+   const fade=!matchMedia('(prefers-reduced-motion: reduce)').matches
+   if(fade)document.body.classList.add('waiting-hud')
+   enter()
+   // Primeiro pintar o jardim na posição final, ainda sem os controles.
+   if(fade)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    document.body.classList.remove('waiting-hud')
+    document.querySelectorAll('header,main,aside,footer,#pins,#stage,#rehearsal,.proto-picker').forEach(node=>{
+     node.animate([{opacity:0},{opacity:1}],{duration:1200,easing:'ease-in-out',fill:'backwards'})
+    })
+   }))
+   document.querySelector('#garden').focus({preventScroll:true})
+  }
+  return
+ }
  const theme=gardenTheme(year)
  const welcome=document.createElement('dialog')
  welcome.className='year-welcome'
  welcome.setAttribute('aria-label','Boas-vindas ao '+year+'º jardim')
  welcome.style.setProperty('--welcome-paper',theme.paper)
- welcome.innerHTML='<canvas class="year-sky" aria-hidden="true"></canvas><img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Entrar no '+year+'º jardim</button>'
+ welcome.innerHTML='<canvas class="year-sky" aria-hidden="true"></canvas><img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Ver o '+year+'º jardim</button>'
  paint(welcome.querySelector('canvas'),theme)
  document.body.append(welcome)
  const button=welcome.querySelector('button')

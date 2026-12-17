@@ -21,10 +21,11 @@ Presente de primeiro aniversário de namoro. Cada dia juntos ganha uma flor. Alg
 ## 1. Experiência do aniversário
 
 1. Ela entra no jardim e vê flores variadas, com predominância de tulipas. O cenário lembra um canteiro ilustrado, com um caminho entre as plantas. A tela mostra a data e a quantidade de flores do jardim em exibição.
-2. Ela toca em **Ver do início**. A câmera enquadra a primeira flor, de desenho exclusivo. Depois, as outras surgem na ordem dos dias, até preencher o jardim.
-3. No aniversário, a câmera termina o passeio diante de uma tulipa especial, centralizada. A animação para e espera o toque dela.
-4. Ao tocar na tulipa, ela lê a carta de um ano. Pode voltar ao jardim ou escolher **Abrir o próximo jardim**. Fechar a carta mantém o jardim atual e permite reler a mensagem.
-5. O novo jardim começa com a tulipa do aniversário. Um seletor de anos permite voltar ao primeiro jardim e revisitar as fotos a qualquer momento.
+2. Ao tocar em **Vamos ver do início?**, ela vê a tulipa vermelha se recolher primeiro, deixando livre a tulipa branca. O toque na branca abre a primeira Polaroid. **Continuar nossa história** inicia o crescimento do jardim na ordem dos dias.
+3. A câmera termina o passeio diante da tulipa dourada, a 366ª flor. A animação para e espera o toque dela.
+4. Ao tocar na tulipa, ela lê a carta de um ano. Fechar a carta mantém o jardim atual e permite reler a mensagem. **Continuar** inicia a [passagem em 3D](docs/apresentacao.md).
+5. Cada toque avança uma frase. A câmera contorna a tulipa e permanece nela enquanto a apresentação explica que uma nova flor nascerá a cada dia.
+6. **Ver o 2º jardim** faz a câmera recuar até a visão geral. Só então os controles aparecem gradualmente. O novo jardim começa com a tulipa dourada. O seletor de anos permite voltar ao primeiro jardim e revisitar as fotos.
 
 Antes do aniversário, a reprodução termina no dia atual. A carta e o próximo jardim permanecem indisponíveis. Depois do aniversário, a reprodução do primeiro ano continua terminando na tulipa de um ano.
 
@@ -141,7 +142,8 @@ Solicitar permissão somente quando ela escolher ativar avisos. Se recusar ou se
 
 - [ ] Confirmar a data inicial e a contagem inclusiva de 366 flores no primeiro aniversário.
 - [ ] Aprovar a tulipa compartilhada pelos dois jardins e a exceção de crescimento no aniversário.
-- [ ] Escolher o desenho da primeira flor, a aparência da tulipa de um ano e o texto da carta.
+- [x] Usar a tulipa branca na abertura e a dourada no aniversário.
+- [ ] Finalizar o texto pessoal da carta.
 - [ ] Definir como ela receberá acesso privado e quais fotos ficarão disponíveis sem conexão.
 - [ ] Confirmar se os avisos também devem ser enviados quando o autor apenas corrigir um bilhete.
 

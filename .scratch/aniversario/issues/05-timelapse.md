@@ -13,7 +13,7 @@
 
 ## Answer
 
-Na introdução ou no calendário a partir da estreia, escolha **Ver do início**. O primeiro jardim aparece sem marcadores durante 20 segundos de reprodução. Pausar ou ocultar a aba interrompe a contagem. Pular e a preferência por movimento reduzido levam diretamente ao pôr do sol.
+Na introdução, a tulipa vermelha se recolhe primeiro para deixar a branca visível durante o giro da câmera. Para rever a história, escolha **Ver do início** no menu. O primeiro jardim aparece sem marcadores durante 20 segundos de reprodução. Pausar ou ocultar a aba interrompe a contagem. Pular e a preferência por movimento reduzido levam diretamente ao pôr do sol.
 
 **Repetir** reinicia a sequência. **Explorar jardim** volta à data e ao jardim selecionados. O toque na dourada para abrir a carta pertence ao item 06.
 

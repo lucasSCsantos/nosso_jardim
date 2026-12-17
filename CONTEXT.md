@@ -29,6 +29,10 @@ _Avoid_: Memória, registro
 
 Mensagem de encerramento de um jardim anual, distinta do bilhete de uma lembrança. Ela permanece no jardim que encerra.
 
+**Passagem para o segundo jardim**
+
+Trecho interativo entre **Continuar** na carta do primeiro ano e a visão geral do segundo jardim. A tulipa dourada permanece em cena durante a explicação sobre o crescimento diário. A interface de exploração (HUD) aparece depois do recuo da câmera.
+
 **Introdução**
 
 Sequência de mensagens sobre o ano que ela percorre por toques na primeira visita, antes de escolher **Ver do início**. A espera termina às 18h de 19/12/2026, no horário de São Paulo.

@@ -13,8 +13,8 @@
 
 ## Answer
 
-Na cena final, toque na dourada ou em **Ler carta**. No jardim, toque na tulipa de encerramento ou no coração sobre ela. A partir das 18h do aniversário, a carta fica disponível mesmo sem fotos. **Ver fotos** abre as imagens daquele jardim e fechar a Polaroid retorna à carta.
+Na cena final, toque na dourada. No jardim, toque na tulipa de encerramento ou no coração sobre ela. A partir das 18h do aniversário, a carta fica disponível mesmo sem fotos. **Ver fotos** abre as imagens daquele jardim e fechar a Polaroid retorna à carta.
 
-Fechar preserva a cena. **Abrir o próximo jardim** entra no ano seguinte. Se já foi aberto, a ação leva ao mesmo jardim. A tulipa de abertura não recebe a carta, as fotos ou o bilhete do encerramento.
+Fechar preserva a cena. **Continuar** inicia a [passagem em 3D](../../../docs/apresentacao.md) do primeiro para o segundo jardim. As cinco frases avançam por toque. **Ver o 2º jardim** confirma a entrada e inicia o recuo. A HUD aparece depois que a câmera chega à visão geral. Se já foi aberto, a ação leva ao mesmo jardim. A tulipa de abertura não recebe a carta, as fotos ou o bilhete do encerramento.
 
 O texto em `openLetter` em `main.js` é provisório. Substituir pela mensagem pessoal antes de entregar.

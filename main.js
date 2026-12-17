@@ -291,9 +291,13 @@ function openLetter(owner,exit){
  const message=owner===1
   ?'Há um ano, perto das seis, eu te fiz uma pergunta. Hoje, quando olho pra esse jardim, penso em todos os dias que vieram depois do seu sim.'
   :'Mais um ano nosso floresceu. Ainda gosto de lembrar daquele fim de tarde em que a gente começou.'
- const envelope='<div class="envelope" aria-hidden="true"><div class="envelope-back"></div><div class="envelope-flap"></div><div class="envelope-front"></div><span class="seal">♥</span></div>'
- const paper='<div class="letter-sheet"><article class="letter" tabindex="0" aria-label="Conteúdo da carta"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article></div>'
- popup('<div class="stationery-scene"><div class="stationery-stage">'+envelope+paper+'</div></div><div class="letter-actions"><small>Deslize o papel para ler toda a carta</small>'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button></div>')
+ const pressed=`<svg class="pressed" viewBox="0 0 100 180" aria-hidden="true">
+ <path d="M76 177Q33 102 47 36" fill="none" stroke="#70804d" stroke-width="2"/>
+ <path fill="#758451" d="M58 133Q11 125 12 64Q41 92 58 133M51 105Q50 68 91 43Q83 88 51 105"/>
+ <g transform="rotate(-18 47 39)"><path fill="#c77724" d="M47 58Q20 39 45 4Q67 26 47 58"/><path fill="#edac34" d="M47 58Q22 54 23 11Q54 30 47 58"/><path fill="#f8c960" d="M44 58Q36 34 68 12Q73 53 44 58"/></g>
+ </svg>`
+ const paper='<div class="letter-sheet"><article class="letter" tabindex="0" aria-label="Conteúdo da carta"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+pressed+'</article></div>'
+ popup(paper+'<div class="letter-actions">'+photos+'<button class="action" id="nextGarden">Continuar</button></div>')
  modal.classList.add('correspondence')
  modal.setAttribute('aria-label','Carta de aniversário')
  if(photos)$('#letterPhotos').onclick=()=>{
@@ -303,9 +307,10 @@ function openLetter(owner,exit){
  $('#nextGarden').onclick=async event=>{
   const button=event.currentTarget
   button.disabled=true
-  await introduceGarden(next,()=>{
+  await introduceGarden(next,field,()=>{
    returnFocus=null
    exit?.()
+   mode=0
    selectYear(next)
   })
   button.disabled=false

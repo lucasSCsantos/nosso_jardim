@@ -8,6 +8,8 @@ Use Node 22.23 ou compatível. Execute `npm ci`, `npm run build` e `npm run prev
 
 Para simular a primeira visita, abra o [ensaio do aniversário](http://localhost:4173/?ensaio=1). Veja o [roteiro da apresentação](docs/apresentacao.md) para conferir a brisa, a câmera e os controles das repetições.
 
+Ao pôr do sol, toque na tulipa dourada para ler a carta. **Continuar** inicia a passagem em 3D para o segundo jardim. Cada frase aguarda um toque. **Pular** leva à explicação sobre a flor diária. Ao escolher **Ver o 2º jardim**, a câmera recua até a visão geral e os controles aparecem gradualmente.
+
 - Arraste para os lados e use + ou − para aproximar ou afastar.
 - Toque na câmera sobre uma tulipa. Em locais densos alguns marcadores ficam ocultos para evitar sobreposição. O álbum dá acesso a todas as datas com lembranças.
 - Em Álbum, escolha Adicionar lembrança. Escolha um dia, uma ou mais fotos e um bilhete. Salvar novamente para a mesma data adiciona fotos e atualiza o texto. Ocultar exemplos remove as ilustrações da navegação.

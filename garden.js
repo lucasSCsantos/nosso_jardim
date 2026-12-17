@@ -201,7 +201,7 @@ export function garden(canvas){
  }
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
- let sequence,opening,solo=false
+ let sequence,opening,solo=false,crossing,closingCenter
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const wind={value:new T.Vector2()}
  let frame,lastFrame
@@ -217,6 +217,10 @@ export function garden(canvas){
  }
  function breeze(now){
   frame=requestAnimationFrame(breeze)
+  if(crossing){
+   if(lastFrame===undefined||now-lastFrame>=33){lastFrame=now;draw()}
+   return
+  }
   if(!advanceWind(now))return
   // A câmera e os botões das lembranças não precisam de novo layout a cada quadro.
   if(opening)frameOpening()
@@ -225,6 +229,10 @@ export function garden(canvas){
  function syncBreeze(){
   cancelAnimationFrame(frame)
   lastFrame=undefined
+  if(crossing){
+   if(crossing.amount===1&&!crossing.retreat&&!document.hidden&&!reduced.matches)frame=requestAnimationFrame(breeze)
+   return
+  }
   if(reduced.matches){
    wind.value.set(0,0)
    if(opening)frameOpening()
@@ -274,7 +282,7 @@ export function garden(canvas){
   const {neighbors}=sequence
   sequence.alignment=progress
   if(!reduced.matches)advanceWind(performance.now())
-  // As flores mais distantes voltam ao chão primeiro, com uma breve sobreposição.
+  // As flores voltam ao chão com uma breve sobreposição.
   const step=progress*(neighbors.length+2)
   neighbors.forEach(({mesh,base},i)=>{
    const scale=1-T.MathUtils.smoothstep(step,i,i+3)
@@ -367,14 +375,81 @@ export function garden(canvas){
   camera.zoom=1
   camera.updateProjectionMatrix()
  }
+ function beginCrossing(){
+  // Manter o primeiro jardim intacto permite voltar à carta com Escape.
+  const theme=gardenTheme(2)
+  const next=new T.Scene()
+  next.fog=new T.FogExp2(theme.fog,.038)
+  const terrain=land(theme),flower=batch()
+  const glow=new T.Sprite(glowMaterial)
+  const center=plant(flower.grid,-.68,2.2,366,null,glow,1,theme,false)
+  center.y-=.34
+  const mesh=flower.mesh()
+  const breeze={value:new T.Vector2()}
+  bendFlowers(mesh,[{x:-.68,y:ground(-.68,2.2),z:2.2,slot:365,end:flower.vertexCount}],breeze)
+  mesh.add(glow)
+  next.add(terrain,mesh)
+  const start=sequence?selected.center.clone().multiplyScalar(selected.mesh.scale.x).add(selected.mesh.position):closingCenter
+  crossing={next,start,center,breeze,amount:0,retreat:0}
+  syncBreeze()
+  return {
+   move(amount){
+    crossing.amount=amount
+    draw()
+   },
+   hold:syncBreeze,
+   retreat(amount){
+    cancelAnimationFrame(frame)
+    crossing.retreat=amount
+    draw()
+   },
+   finish(){
+    cancelAnimationFrame(frame)
+    if(crossing.retreat===1)wind.value.copy(breeze.value)
+    crossing=null
+    camera.rotation.set(0,0,0)
+    for(const object of [terrain,mesh]){
+     object.geometry.dispose()
+     object.material.dispose()
+    }
+    draw()
+   }
+  }
+ }
+ function overview(){
+  const portrait=innerWidth<innerHeight
+  return {height:portrait?5:4,pitch:portrait?-.285:-.195,distance:10}
+ }
+ function frameCrossing(){
+  const {next,start,center,breeze,amount,retreat}=crossing
+  const second=amount>=.5
+  const t=T.MathUtils.smoothstep(second?amount*2-1:amount*2,0,1)
+  const focus=second?center:start
+  breeze.value.set(performance.now()/1000,reduced.matches?0:t)
+  const angle=(second?1-t:t)*1.48
+  const radius=second?7-2.6*t:5.4+3*t
+  camera.zoom=1
+  camera.position.set(radius*sin(angle),second?3.2-2*t:.8+2.4*t,radius*cos(angle)).add(focus)
+  camera.lookAt(focus)
+  if(retreat){
+   const {height,pitch,distance}=overview()
+   const u=T.MathUtils.smoothstep(retreat,0,1)
+   camera.position.lerp(new T.Vector3(0,height,distance),u)
+   camera.rotation.x=T.MathUtils.lerp(camera.rotation.x,pitch,u)
+  }
+  camera.updateProjectionMatrix()
+  renderer.render(second?next:scene,camera)
+ }
  function draw(){
  let w=innerWidth,h=innerHeight
  camera.aspect=w/h
+ if(crossing)return frameCrossing()
  const mobile=w<h
- let z=mode===1?(mobile?18:13):10
+ const {height,pitch,distance}=overview()
+ let z=mode===1?(mobile?18:13):distance
  scene.fog.density=mode===1?.012:.038
- camera.position.set(dx,mode===1?(mobile?45:32):mobile?5:4,z)
- camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
+ camera.position.set(dx,mode===1?(mobile?45:32):height,z)
+ camera.rotation.x=mode===1?-1.10:pitch
  camera.zoom=Math.exp(zoom)
  if(opening){frameOpening();camera.updateProjectionMatrix()}
  else if(sequence)frameYear()
@@ -460,6 +535,7 @@ export function garden(canvas){
  const stage=i===today?growth:1
  const annual=year>1&&!firstOfYear&&!closing&&(i===1||i%7===1)
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage,theme,annual)
+ if(closing)closingCenter=point.clone().add(new T.Vector3(0,-.34,0))
  if(!sequence||opening||i===0){
   const root={x,y:ground(x,z),z,slot,end:flower.vertexCount}
   if(flower===all)roots.push(root)
@@ -480,7 +556,7 @@ export function garden(canvas){
    plant(neighbor.grid,x,z,slot+1,color,glow,stage,theme,annual)
    const mesh=neighbor.mesh()
    bendFlowers(mesh,[{x,y:base.y,z,slot,end:neighbor.vertexCount}],wind)
-   sequence.neighbors.push({mesh,base,distance})
+   sequence.neighbors.push({mesh,base,distance,slot})
   }
  }
  if(sequence)sequence.ends.push(all.indexCount)
@@ -512,7 +588,8 @@ export function garden(canvas){
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
  if(sequence){
-  sequence.neighbors.sort((a,b)=>b.distance-a.distance)
+  // A tulipa vermelha da posição 364 cruza a branca durante o giro da câmera.
+  sequence.neighbors.sort((a,b)=>Number(b.slot===364)-Number(a.slot===364)||b.distance-a.distance)
   sequence.bloom=0
   if(!opening){plants.geometry.setDrawRange(0,0);selected.mesh.visible=false}
  }
@@ -559,7 +636,7 @@ export function garden(canvas){
  const target=points.find(({start,end})=>hit.face.a>=start&&hit.face.a<end)
  target?.node.click()
  })
- return {show,adjust,highlight,restore,bindMarker,beginOpening,refreshOpening:draw,beginYear,isolateFirst,reveal}
+ return {show,adjust,highlight,restore,bindMarker,beginOpening,refreshOpening:draw,beginYear,isolateFirst,reveal,beginCrossing}
 }
 
 

@@ -34,6 +34,7 @@ async function introduction(welcome){
   await new Promise(resolve=>button.onclick=resolve)
   button.onclick=null
   button.disabled=true
+  if(message===messages.at(-1))return
   button.classList.add('leaving')
   await new Promise(resolve=>setTimeout(resolve,220))
  }
@@ -77,10 +78,11 @@ export async function firstVisit(welcome){
  }
  const replay=simulate||(!prepare&&!localStorage.introductionSeen)
  if(replay){
+  document.body.classList.add('entering')
   await introduction(welcome)
   if(!simulate)localStorage.introductionSeen='1'
  }
- welcome.remove()
+ else welcome.remove()
  return {now,replay}
 }
 
@@ -204,4 +206,17 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   }
  }
  sprout(born)
+ const welcome=document.querySelector('#welcome')
+ if(welcome){
+  welcome.inert=true
+  const transition={
+   duration:reduced.matches?200:700,easing:'cubic-bezier(.23,1,.32,1)',fill:'forwards'
+  }
+  const arrivals=[document.querySelector('#garden'),time].map(node=>node.animate([{opacity:0},{opacity:1}],transition))
+  welcome.animate([{opacity:1},{opacity:0}],transition).finished.then(()=>{
+   welcome.remove()
+   document.body.classList.remove('entering')
+   arrivals.forEach(animation=>animation.cancel())
+  })
+ }
 }

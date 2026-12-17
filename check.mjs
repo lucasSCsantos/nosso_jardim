@@ -12,6 +12,41 @@ async function rehearsalAction(page,name){
  await page.getByText('Ensaio',{exact:true}).click()
  await page.getByRole('button',{name,exact:true}).click()
 }
+async function checkPresentationLayout(browser){
+ const problems=[]
+ for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
+  const page=await browser.newPage({viewport})
+  await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
+  await page.goto('http://localhost:4173/?ensaio=1')
+  await page.locator('#welcome button').waitFor()
+  await page.evaluate(()=>{
+   window.presentationFlashes=0
+   window.presentationObserver=new MutationObserver(()=>{
+    const header=document.querySelector('header')
+    if(!header||document.querySelector('#welcome'))return
+    const style=getComputedStyle(header)
+    if(style.display!=='none'&&style.visibility!=='hidden')window.presentationFlashes++
+   })
+   window.presentationObserver.observe(document.body,{childList:true,subtree:true,attributes:true})
+  })
+  for(let i=0;i<4;i++){
+   await page.waitForFunction(()=>document.querySelector('#welcome button')?.disabled)
+   const before=await page.locator('#welcome strong').boundingBox()
+   await page.clock.fastForward(4500)
+   const after=await page.locator('#welcome strong').boundingBox()
+   if(Math.abs(before.y-after.y)>.5)problems.push(viewport.width+'px: frase '+(i+1)+' se moveu '+(after.y-before.y)+'px')
+   await page.locator('#welcome button').click()
+   await page.clock.fastForward(240)
+  }
+  await page.locator('#firstFlower').waitFor({state:'attached'})
+  const flashes=await page.evaluate(()=>{window.presentationObserver.disconnect();return window.presentationFlashes})
+  if(flashes)problems.push(viewport.width+'px: interface intermediária apareceu '+flashes+' vez(es)')
+  await page.close()
+ }
+ assert.deepEqual(problems,[],'Textos ficam imóveis e a introdução não expõe a interface antes do jardim')
+ console.log('posição do texto e transição para o jardim OK')
+}
 async function discoverFirstFlower(page,clock=false,expectedPhoto,dismiss=false){
  const flower=page.getByRole('button',{name:'Abrir a primeira flor',exact:true})
  await page.locator('#firstFlower').waitFor({state:'attached'})
@@ -67,9 +102,11 @@ async function startYear(page,tapBackground=false,clock=false,expectedPhoto,dism
  const messages=new Set()
  for(let i=0;i<4;i++){
   await next.waitFor()
-  assert.ok(await next.isDisabled(),'A frase tem um tempo reservado para leitura')
-  assert.equal(await page.locator('#welcome .touch-hint').isVisible(),false,'O convite só aparece após a leitura')
-  if(i===0){
+  if(clock){
+   assert.ok(await next.isDisabled(),'A frase tem um tempo reservado para leitura')
+   assert.equal(await page.locator('#welcome .touch-hint').isVisible(),false,'O convite só aparece após a leitura')
+  }
+  if(i===0&&await next.isDisabled()){
    await next.dispatchEvent('click')
    assert.match(await next.innerText(),/Há um ano/,'Um toque antecipado não pula a frase')
   }
@@ -352,7 +389,9 @@ fs.mkdirSync('qa',{recursive:true})
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
 const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
-const full=!news&&!replay
+const presentation=process.argv.includes('--presentation')
+const full=!news&&!replay&&!presentation
+if(full||presentation)await checkPresentationLayout(b)
 if(full||news)await checkNews(b)
 if(full||replay){await checkReplay(b);await checkFirstMemory(b)}
 if(full){

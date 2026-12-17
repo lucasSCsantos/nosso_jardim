@@ -5,6 +5,8 @@ canvas,body:after{position:fixed;inset:0;width:100%;height:100%}
 body:after{content:'';background:linear-gradient(transparent 72%,#1f321b66);pointer-events:none}
 #garden{touch-action:none;cursor:grab}
 #replay,.playing :is(header,main,aside,footer,#stage,#pins){display:none}
+.entering :is(header,main,aside,footer,#stage,#pins,.proto-picker){visibility:hidden}
+.entering :is(#garden,#replay time){opacity:0}
 .playing #garden{z-index:1;pointer-events:none}
 .playing .proto-picker{display:none}
 .playing #replay{display:block}
@@ -36,14 +38,14 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #welcome button:disabled{opacity:1;cursor:default}
 #welcome strong span{display:inline-block;color:inherit;white-space:pre;animation:story-word .65s var(--ease-out) both}
 #welcome .touch-hint{font-size:14px;display:flex;align-items:center;gap:12px}
-#welcome .touch-hint[hidden]{display:none}
+#welcome .touch-hint[hidden]{display:flex;visibility:hidden;opacity:0;animation:none}
 .touch-hint{animation:hint-arrive .5s var(--ease-out) both}
-.touch-hint:before{content:'';display:block;flex:none;width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px #b74f6015;animation:invite-touch 8s var(--ease-in-out) 2.5s infinite}
+.touch-hint:before{content:'';display:block;flex:none;width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px #b74f6015;animation:invite-touch 3.2s ease-in-out infinite}
 #welcome .leaving strong,#welcome .leaving .touch-hint{animation:story-leave .22s var(--ease-out) both}
 @keyframes story-word{from{opacity:0;transform:translateY(22px) rotate(3deg)}to{opacity:1;transform:translateY(0) rotate(0)}}
 @keyframes story-leave{to{opacity:0;transform:translateY(-12px)}}
 @keyframes hint-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-@keyframes invite-touch{0%,12%,24%,100%{transform:scale(1);opacity:1}6%,18%{transform:scale(.78);opacity:.5}}
+@keyframes invite-touch{0%,100%{transform:scale(.92);opacity:.55}45%{transform:scale(1.14);opacity:1}}
 #firstFlower{position:fixed;z-index:2;width:78px;height:78px;transform:translate(-50%,-50%);border:1px solid transparent}
 #firstFlower:active{scale:1}
 #firstFlower span{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#fffcf1f2;padding:12px 18px;border-radius:28px;color:#803545;box-shadow:0 3px 16px #3334151a;opacity:0;pointer-events:none}

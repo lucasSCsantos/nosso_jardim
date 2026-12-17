@@ -25,18 +25,20 @@
  <button id="continueStory" class="action touch-hint" hidden>Continuar nossa história <span aria-hidden="true">→</span></button>
 </div></template>
 <div id="pins"></div>
-<header><div class="brand"><img src="/192.png" alt="">Desde 19.12.2025</div>
+<header><button id="gardens" class="brand" aria-label="Trocar de jardim"><img src="/192.png" alt=""><span></span><i data-lucide="chevron-down"></i></button>
 <button id="sound" aria-label="Tocar música"><i data-lucide="music-2"></i></button>
-<button id="album"><i data-lucide="images"></i>Álbum<span id="news" role="status" hidden></span></button></header>
+<button id="album"><i data-lucide="images"></i>Álbum<span id="news" role="status" hidden></span></button>
+<button id="menu" aria-label="Menu"><i data-lucide="menu"></i></button></header>
 <main><h1>Nosso <em>jardim</em></h1>
 <div class="ornament"><i data-lucide="heart"></i></div>
 <p id="summary"></p><small id="syncError" role="alert" hidden>Não foi possível atualizar o jardim. Confira a conexão e reabra o álbum.</small></main>
 <div id="stage"></div>
 <aside><button id="plus" aria-label="Aproximar"><i data-lucide="plus"></i></button><button id="minus" aria-label="Afastar"><i data-lucide="minus"></i></button><button id="reset" aria-label="Restaurar vista"><i data-lucide="scan"></i></button></aside>
-<footer><div id="hint"><i data-lucide="hand"></i> Arraste para explorar</div>
+<footer><button id="daily"><i data-lucide="flower-2"></i>Ver flor do dia</button><div id="hint"><i data-lucide="hand"></i> Arraste para explorar</div>
 <div class="dock"><button id="prev" aria-label="Dia anterior"><i data-lucide="chevron-left"></i></button>
 <button id="date"><i data-lucide="calendar-days"></i><span></span></button>
 <button id="next" aria-label="Dia seguinte"><i data-lucide="chevron-right"></i></button></div></footer>
+<div id="soloControls" hidden><time></time><div class="dock"><button id="back">Voltar ao jardim</button></div></div>
 <dialog></dialog>
 </template>
 <script type="module" src="/main.js"></script></body></html>

@@ -114,7 +114,7 @@ export function polaroid(figure){
    surface.width=pw*2
    surface.height=ph*2
   }
-  const scale=Math.min(surface.width/image.naturalWidth,surface.height/image.naturalHeight)
+  const scale=Math.max(surface.width/image.naturalWidth,surface.height/image.naturalHeight)
   const width=image.naturalWidth*scale,height=image.naturalHeight*scale
   ctx.filter='none'
   ctx.fillStyle='#f4f1ea'

@@ -1,3 +1,4 @@
+import {settings} from './preferences'
 const firstGarden={
  sky:['#c7e4e9','#f6f2dc','#ffedca','#b8cb8b'],
  hills:['#d5ddc4','#c3d1af','#abc291','#94af74'],
@@ -8,6 +9,11 @@ const firstGarden={
  paper:'#faf2df',floor:'#e3e7c9'
 }
 export function gardenTheme(year=1){
+ const theme=baseTheme(year)
+ const color=settings.colors[year]
+ return color?{...theme,petals:[color],accent:color}:theme
+}
+function baseTheme(year){
  if(year===1)return firstGarden
  const hue=(155+(year-2)*47.5)%360
  const color=(h,s,l)=>'hsl('+((h+360)%360)+','+s+'%,'+l+'%)'

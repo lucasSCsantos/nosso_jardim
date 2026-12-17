@@ -1,12 +1,7 @@
 import {paint} from './sky'
 import {gardenTheme} from './themes'
 const premiere=Date.parse('2026-12-19T18:00:00-03:00')
-const messages=[
- 'Há um ano, eu te fiz uma pergunta.',
- 'Desde aquele sim, até os dias mais comuns ganharam outra cor.',
- 'Guardei uma flor para cada dia nosso.',
- 'Vamos ver do início?'
-]
+import {settings} from './preferences'
 
 export function revealControl(control){
  control.hidden=false
@@ -50,7 +45,7 @@ async function introduction(welcome){
  const button=document.createElement('button')
  welcome.querySelector('#waiting').replaceWith(button)
  welcome.hidden=false
- for(const message of messages){
+ for(const [index,message] of settings.messages.entries()){
   button.disabled=true
   button.classList.remove('leaving','ready')
   button.replaceChildren()
@@ -74,7 +69,7 @@ async function introduction(welcome){
   await new Promise(resolve=>button.onclick=resolve)
   button.onclick=null
   button.disabled=true
-  if(message===messages.at(-1))return
+  if(index===settings.messages.length-1)return
   button.classList.add('leaving')
   await new Promise(resolve=>setTimeout(resolve,220))
  }

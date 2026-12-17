@@ -4,21 +4,35 @@ import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/caveat/latin-600.css'
 import './style.css'
 import './picker.css'
+import './controls.css'
 import picker from './picker.html?raw'
-import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2} from 'lucide'
+import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw} from 'lucide'
+import {settings,loadSettings} from './preferences'
+import {attachment} from './attachment'
+import {calendar} from './calendar'
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
 import {firstVisit,playYear,revealControl,introduceGarden} from './visit'
 import {gardenTheme} from './themes'
 const $=q=>document.querySelector(q)
-const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2}})
+const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
-paint($('#sky'))
+const hosted=import.meta.env.MODE==='private'
+const admin=/^\/admin\/?$/.test(location.pathname)
+const desktop=matchMedia('(hover:hover) and (pointer:fine)')
+if(admin)desktop.onchange=()=>location.reload()
+if(admin&&(hosted||!desktop.matches||navigator.userAgentData?.mobile)){
+ document.body.innerHTML='<div class="unavailable"><h2>Disponível apenas no computador</h2><a href="/">Voltar ao jardim</a></div>'
+}else await startApp()
+
+async function startApp(){
+if(!hosted)await loadSettings()
+if(!admin)paint($('#sky'))
 let skyYear=1
-const {now:visitTime,replay}=await firstVisit($('#welcome'))
+const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'))
 $('#experience').replaceWith($('#experience').content)
-const field=garden($('#garden'))
+const field=admin?null:garden($('#garden'))
 const startDate='2025-12-19'
 const start=Date.parse(startDate),day=86400000
 const startYear=Number(startDate.slice(0,4))
@@ -50,7 +64,7 @@ function selectYear(value){
  render()
  modal.close()
 }
-const dateInput=i=>'<input aria-label="Escolher data" type="date" required min="'+iso(first(year))+'" max="'+iso(lastDay(year))+'" value="'+iso(i)+'">'
+const dateInput=i=>'<input aria-label="Escolher data" type="date" hidden required min="'+iso(first(year))+'" max="'+iso(lastDay(year))+'" value="'+iso(i)+'">'
 const memories=new Map()
 let examples=localStorage.examples!=="off"
 const key=(year,i)=>year+':'+i
@@ -72,7 +86,7 @@ function visibleEntries(){
 const visibleDays=()=>visibleEntries().filter(item=>item.year===year).map(item=>item.i)
 const latestMemory=()=>Math.max(...visibleDays().filter(i=>i<=current))
 for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
-const hosted=import.meta.env.MODE==='private'
+
 const db=hosted?null:await new Promise((resolve,reject)=>{
  const req=indexedDB.open('nosso-jardim',1)
  req.onupgradeneeded=()=>req.result.createObjectStore('fotos')
@@ -126,6 +140,7 @@ await new Promise(resolve=>req.onsuccess=()=>{
  resolve()
 })
 }
+let refreshAdmin
 let opened=Math.min(Number(localStorage.opened)||1,availableYear())
 let year=Math.min(Number(localStorage.gardenYear)||1,opened)
 let last=today(),lastHour=hourNow()
@@ -155,7 +170,7 @@ function clearPrint(){
  modal.style.removeProperty('--reveal')
  releasePrint?.()
  releasePrint=null
- field.restore()
+ field?.restore()
 }
 function closePopup(){
  if(closing)return
@@ -317,27 +332,29 @@ function browsePhotos(urls){
  image.onpointercancel=()=>{start=null}
 }
 function edit(i){
- popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><label>Dia'+dateInput(i)+'</label><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
- const input=$('input'),files=$('input[type=file]'),note=$('textarea')
+ popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><div class="day-label">Dia'+dateInput(i)+'</div><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
+ const input=$('dialog input'),files=$('dialog input[type=file]'),note=$('dialog textarea')
+ attachment(files,'Escolher fotos')
+ calendar(input);icons()
  let revision
  function sync(){
  let m=memory(index(input.value))
  revision=m?.revision||''
  note.value=m&&!m.demo?m.text:''
- $('form small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
+ $('dialog form > small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
  sync();input.onchange=sync
- $('form').onsubmit=async e=>{
+ $('dialog form').onsubmit=async e=>{
  e.preventDefault()
  const j=index(input.value),previous=memory(j)
  const text=note.value,photos=[...files.files]
  if(!previous?.urls?.length&&!photos.length&&!text.trim()){
-  $('form small').textContent='Escolha uma foto ou escreva um bilhete.'
+  $('dialog form > small').textContent='Escolha uma foto ou escreva um bilhete.'
   return
  }
  const owner=year
  const form=e.currentTarget
- form.querySelector('button').disabled=true
+ form.querySelector('.action').disabled=true
  function saved(item){
   if(hosted)memories.set(key(owner,j),item)
   else add(item)
@@ -345,11 +362,12 @@ function edit(i){
   if(preview)current=Math.max(current,j)
   if($('#replay'))return
   render()
+  if(admin){modal.close();return}
   if(preview)openDay(j,{preview:true})
  }
  function failed(message){
-  form.querySelector('button').disabled=false
-  form.querySelector('small').textContent=message
+  form.querySelector('.action').disabled=false
+  form.querySelector(':scope > small').textContent=message
  }
  if(hosted){
   const body=new FormData()
@@ -421,16 +439,18 @@ $('#album').onclick=async()=>{
  album()
 }
 function refreshCalendar(){
+ const input=$('dialog[open] input[type=date]')
+ if(input){
+  const max=iso(lastDay(year))
+  if(input.max!==max){
+   if($('#latest')&&input.value===input.max)input.value=max
+   input.max=max
+   input.dispatchEvent(new Event('boundschange'))
+  }
+  if($('#latest'))$('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
+ }
  const nav=$('dialog[open] nav')
  if(!nav)return
- const input=$('dialog input')
- const max=iso(lastDay(year))
- if(input.max!==max){
-  if(input.value===input.max)input.value=max
-  input.max=max
-  input.onchange()
- }
- $('#latest').textContent=lastDay(year)===today()?'Voltar para hoje':'Ver último dia'
  const count=Math.min(opened+1,availableYear())
  if(nav.childElementCount===count)return
  nav.replaceChildren()
@@ -442,19 +462,28 @@ function refreshCalendar(){
   nav.append(button)
  }
 }
+$('#gardens').onclick=()=>{
+ popup('<h2>Meus jardins</h2><nav></nav>')
+ refreshCalendar()
+}
 $('#date').onclick=()=>{
- popup('<h2>Dia no jardim</h2><nav></nav>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button><button class="link" id="entry"></button>')
- const input=$('input')
- const sync=()=>$('#entry').textContent=visibleDays().includes(index(input.value))?'Abrir lembrança':'Adicionar lembrança'
- sync();input.onchange=sync
+ popup('<h2>Escolher o dia</h2>'+dateInput(current)+'<button class="action">Ver jardim</button><button class="link" id="latest"></button>')
+ const input=$('dialog input')
+ calendar(input,true)
  refreshCalendar()
  $('.action').onclick=()=>{if(input.reportValidity()&&input.value){current=index(input.value);render();modal.close()}}
  $('#latest').onclick=()=>selectYear(year)
- $('#entry').onclick=()=>{if(input.reportValidity()&&input.value)openDay(index(input.value))}
+}
+$('#menu').onclick=()=>{
+ popup('<h2>Menu</h2><button class="link" id="switch">'+icon('flower-2')+'Trocar de jardim</button><button class="link" id="choose">'+icon('calendar-days')+'Escolher data</button><button class="link" id="entry"></button>')
+ $('#switch').onclick=$('#gardens').onclick
+ $('#choose').onclick=$('#date').onclick
+ $('#entry').innerHTML=icon('camera')+(visibleDays().includes(current)?'Abrir lembrança':'Adicionar lembrança')
+ $('#entry').onclick=()=>openDay(current)
  if(availableYear()>1){
   const replayButton=document.createElement('button')
   replayButton.className='link'
-  replayButton.textContent='Ver do início'
+  replayButton.innerHTML=icon('rotate-ccw')+'Ver do início'
   replayButton.onclick=()=>{
    modal.close()
    paint($('#sky'))
@@ -463,8 +492,21 @@ $('#date').onclick=()=>{
   }
   modal.append(replayButton)
  }
+ icons()
 }
+let solo=false
+function toggleDaily(show){
+ solo=show
+ document.body.classList.toggle('solo',show)
+ $('#soloControls').hidden=!show
+ render()
+ $(show?'#back':'#daily').focus()
+}
+$('#daily').onclick=()=>toggleDaily(true)
+$('#back').onclick=()=>toggleDaily(false)
+window.addEventListener('keydown',e=>{if(solo&&e.key==='Escape')toggleDaily(false)})
 function render(){
+ if(admin)return refreshAdmin()
  if(skyYear!==year){
   const theme=gardenTheme(year)
   paint($('#sky'),theme)
@@ -497,11 +539,13 @@ function render(){
  }
  const count=current-first(year)+1
  $('#summary').textContent=count+' '+(count===1?'flor':'flores')+' • '+label(year)
+ $('#gardens span').textContent=label(year)
+ $('#soloControls time').textContent=solo?date(current):''
  $('#date span').textContent=date(current)
  $('#next').disabled=current>=lastDay(year);$('#prev').disabled=current<=first(year)
  const growth=Math.min(hourNow()/bloomHour,1)
- field.show(count,map,mode,{year,length:first(year+1)-first(year)+1,today:today()-first(year),growth})
- if(mode===2){
+ field.show(count,map,mode,{solo,year,length:first(year+1)-first(year)+1,today:today()-first(year),growth})
+ if(mode===2&&!solo){
  const j=latestMemory()
  $('#stage').innerHTML=!Number.isFinite(j)?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
 
@@ -522,6 +566,17 @@ function refreshTime(){
  if(changedDay||current===now)render()
  refreshCalendar()
 }
+if(admin){
+ document.body.className='admin'
+ document.body.replaceChildren(modal)
+ const {adminPanel}=await import('./admin')
+ refreshAdmin=adminPanel({
+  years:availableYear(),year,select:value=>{year=value;current=lastDay(year)},
+  entries:()=>[...memories.values()],thumb,date,edit:(i=current)=>edit(i)
+ })
+ icons()
+ return
+}
 setInterval(refreshTime,1000)
 document.addEventListener('visibilitychange',refreshTime)
 window.addEventListener('pageshow',refreshTime)
@@ -531,8 +586,24 @@ if(hosted)window.addEventListener('focus',async()=>{
  if(!modal.open&&!$('#replay'))render()
 })
 let audio,timer
+const track=settings.music?new Audio(URL.createObjectURL(settings.music)):null
+if(track)track.loop=true
 $('#sound').onclick=()=>{
- if(audio){clearInterval(timer);audio.close();audio=null}
+ if(audio){
+  clearInterval(timer)
+  if(track)track.pause()
+  else audio.close()
+  audio=null
+ }
+ else if(track){
+  audio=track
+  track.play().catch(()=>{
+   if(audio===track){
+    $('#sound').click()
+    popup('<h2>Não foi possível tocar a música</h2><p>Confira o arquivo de áudio escolhido.</p>')
+   }
+  })
+ }
  else{
  audio=new AudioContext()
  let i=0
@@ -558,3 +629,4 @@ if(location.search.includes('v=')){
 }else render()
 
 
+}

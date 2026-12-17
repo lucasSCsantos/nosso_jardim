@@ -9,7 +9,17 @@ Use Node 22.23 ou compatível. Execute `npm ci`, `npm run build` e `npm run prev
 - Arraste para os lados e use + ou − para aproximar ou afastar.
 - Toque na câmera sobre uma tulipa. Em locais densos alguns marcadores ficam ocultos para evitar sobreposição. O álbum dá acesso a todas as datas com lembranças.
 - Em Álbum, escolha Adicionar lembrança. Escolha um dia, uma ou mais fotos e um bilhete. Salvar novamente para a mesma data adiciona fotos e atualiza o texto. Ocultar exemplos remove as ilustrações da navegação.
-- As setas do calendário voltam e avançam um dia. Toque na data para ir diretamente a outro dia ou voltar a hoje. O álbum continua completo ao visitar o passado.
+- As setas do calendário voltam e avançam um dia. Toque na data para abrir o calendário. Toque no mês para escolher outro mês. O botão de menu reúne a navegação, a lembrança do dia selecionado e a reprodução da história quando disponível. O álbum continua completo ao visitar o passado.
+- Toque no nome do jardim no canto superior esquerdo para trocar de ano. A abertura de cada jardim continua respeitando a data de aniversário.
+- Em Ver flor do dia, a câmera mostra apenas a flor da data selecionada no lugar onde nasceu, com o mesmo crescimento do jardim. Voltar ao jardim ou Esc recupera a vista anterior.
+
+## Edição local
+
+No computador com mouse ou trackpad, abra [o painel local](http://localhost:4173/admin). A rota não aparece nos menus e não exige senha. O filtro de dispositivo é apenas uma restrição de interface.
+
+O painel usa o mesmo álbum do jardim. Permite adicionar fotos, revisar bilhetes, trocar as quatro frases de abertura, escolher um arquivo de áudio e definir uma cor para as pétalas de cada jardim disponível. As flores especiais branca e dourada são preservadas. Salve as alterações e reabra o jardim para aplicá-las. O botão de música inicia a reprodução. Para rever a abertura, use Ensaiar apresentação salva.
+
+Use o mesmo navegador, endereço e porta. Antes da estreia, [abra o jardim em preparação](http://localhost:4173/?ensaio=preparar). As preferências ficam no IndexedDB local e não são enviadas ao site privado.
 
 ## Escopo e limites
 

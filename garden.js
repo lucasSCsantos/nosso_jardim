@@ -126,7 +126,7 @@ function plant(grid,x,z,seed,tulipColor,glow,growth,theme,annual=false){
  })
  }
  }else{
- let color=theme.flower?theme.petals[seed%theme.petals.length]:lupine?(seed%2?'#bb91ec':'#9462ce'):(seed%3?'#fff9e7':'#ffc331')
+ let color=theme.accent||(theme.flower?theme.petals[seed%theme.petals.length]:lupine?(seed%2?'#bb91ec':'#9462ce'):(seed%3?'#fff9e7':'#ffc331'))
  for(let i=0;i<(lupine?17:11);i++){
  let a=lupine?i*2.4:i*2*PI/11,d=lupine?.15*(1-i/26):.29
  grid(3,4,(u,v)=>{
@@ -162,7 +162,7 @@ export function garden(canvas){
  }
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
- let sequence
+ let sequence,solo=false
  function beginYear(days,marker){
   if(sequence?.first){scene.remove(sequence.first.mesh);sequence.first.mesh.geometry.dispose();sequence.first.mesh.material.dispose()}
   sequence={ends:[],progress:0}
@@ -220,6 +220,14 @@ export function garden(canvas){
   camera.projectionMatrix.elements[8]=(portrait?0:.4)*progress
   camera.projectionMatrix.elements[9]=(portrait?-.67:-.14)*progress
  }
+ function frameDaily(){
+  const {base}=selected
+  const distance=Math.max(4.2,1.65/camera.aspect)
+  camera.position.set(base.x,base.y+1+distance*.23,base.z+distance)
+  camera.rotation.set(-.22,0,0)
+  camera.zoom=1
+  camera.updateProjectionMatrix()
+ }
  function draw(){
  let w=innerWidth,h=innerHeight
  camera.aspect=w/h
@@ -230,6 +238,7 @@ export function garden(canvas){
  camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
  camera.zoom=Math.exp(zoom)
  if(sequence)frameYear()
+ else if(solo)frameDaily()
  else if(selected)frameFlower()
  else camera.updateProjectionMatrix()
  renderer.render(scene,camera)
@@ -249,6 +258,10 @@ export function garden(canvas){
  window.addEventListener('resize',resize)
  function show(days,memories,view,calendar){
  viewState={days,memories,view,calendar}
+ if(calendar.solo||solo){
+  solo=calendar.solo
+  return rebuild(solo?days-1:undefined)
+ }
  if(sequence){
   scene.remove(sequence.first.mesh)
   sequence.first.mesh.geometry.dispose()
@@ -280,7 +293,7 @@ export function garden(canvas){
  const all=batch()
  const lights=[]
  const count=Math.max(days,(index??-1)+1)
- for(let i=0;i<count;i++){
+ for(let i=solo?index:0;i<count;i++){
  if(i>=days&&i!==index)continue
  const closing=i===length-1,opening=i===0&&year>1
  // Alternar as extremidades mantém a tulipa na mesma posição nos dois jardins.
@@ -301,7 +314,7 @@ export function garden(canvas){
  const glow=opening||closing?new T.Sprite(glowMaterial):null
  const flower=i===index||sequence&&i===0?batch():all
  const start=flower.vertexCount
- const color=i===0&&year===1?'#fffdf6':node||i===index?(year===1?'#f84d78':theme.petals[0]):null
+ const color=i===0&&year===1?'#fffdf6':node||(!solo&&i===index)?(theme.accent||(year===1?'#f84d78':theme.petals[0])):null
  const stage=i===today?growth:1
  const annual=year>1&&!opening&&!closing&&(i===1||i%7===1)
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage,theme,annual)
@@ -329,7 +342,7 @@ export function garden(canvas){
   center.y-=(glow?.34:.23)*(.5+.5*stage)
   selected={index,mesh,base:new T.Vector3(x,ground(x,z),z),center}
  }else if(glow)lights.push(glow)
- if(node)points.unshift({point,node,start,end:flower.vertexCount})
+ if(node&&!solo)points.unshift({point,node,start,end:flower.vertexCount})
  }
  plants=all.mesh()
  for(const glow of lights)plants.add(glow)

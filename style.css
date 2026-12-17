@@ -48,10 +48,11 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 @keyframes invite-touch{0%,100%{transform:scale(.92);opacity:.55}45%{transform:scale(1.14);opacity:1}}
 #firstFlower{position:fixed;z-index:2;width:78px;height:78px;transform:translate(-50%,-50%);border:1px solid transparent}
 #firstFlower:active{scale:1}
-#firstFlower span{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#fffcf1f2;padding:12px 18px;border-radius:28px;color:#803545;box-shadow:0 3px 16px #3334151a;opacity:0;pointer-events:none}
 #firstFlower.inviting{border-color:#fffcf1b3;box-shadow:0 0 0 9px #fffcf130}
-#firstFlower.inviting span{animation:flower-hint .5s var(--ease-out) both}
-#firstFlower span:before{display:inline-block;vertical-align:middle;margin-right:10px}
+#firstFlower.inviting:before,#firstFlower.inviting:after{content:'';position:absolute;inset:-7px;border:1px solid #fffaf0;border-radius:50%;pointer-events:none;animation:flower-ripple 2.8s var(--ease-out) infinite}
+#firstFlower.inviting:after{animation-delay:-1.4s}
+@keyframes flower-ripple{from{opacity:.75;transform:scale(.92)}to{opacity:0;transform:scale(1.55)}}
+#flowerHint{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;background:#fffcf1f2;padding:12px 20px!important;color:#803545;box-shadow:0 3px 16px #3334151a;animation-name:flower-hint}
 @keyframes flower-hint{from{opacity:0;transform:translate(-50%,9px)}to{opacity:1;transform:translate(-50%,0)}}
 #continueStory{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;animation-name:flower-hint}
 .discovering .dock{display:none}
@@ -78,7 +79,8 @@ dialog.correspondence{width:min(96vw,520px);max-height:94dvh;padding:40px 22px 1
 @keyframes envelope-settle{0%,45%{transform:translateY(-25px)}100%{transform:translateY(0)}}
 @media(max-height:650px){dialog.correspondence{padding:32px 16px 70px}.correspondence .letter p{font-size:22px}.letter-sheet{padding:14px 10px}.envelope{height:150px;bottom:12px}}
 @media(prefers-reduced-motion:reduce){
- #welcome strong span,.touch-hint,#firstFlower.inviting span,.letter-sheet{animation:gentle-reveal .2s ease both!important}
+ #welcome strong span,.touch-hint,.letter-sheet{animation:gentle-reveal .2s ease both!important}
+ #firstFlower.inviting:before,#firstFlower.inviting:after{animation:none;opacity:.45}
  .touch-hint:before,.envelope,.seal{animation:none}
  .seal{display:none}
  .envelope-flap{animation:none;transform:rotateX(-180deg)}

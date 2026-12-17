@@ -93,11 +93,12 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  const time=panel.querySelector('time')
  const letter=panel.querySelector('#readLetter')
  const firstFlower=panel.querySelector('#firstFlower')
+ const flowerHint=panel.querySelector('#flowerHint')
  const continueStory=panel.querySelector('#continueStory')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const duration=20000
  const firstHold=1800,bloomDuration=2600,bloomStart=duration-bloomDuration
- let elapsed=0,started,frame,paused,guided=true,birthFrame
+ let elapsed=0,started,frame,paused,guided=true,birthFrame,hintTimer
  document.body.classList.add('playing')
  field.beginYear(days,firstFlower)
  function show(){
@@ -145,6 +146,8 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  }
  function start(){
   guided=false
+  clearTimeout(hintTimer)
+  flowerHint.hidden=true
   cancelAnimationFrame(birthFrame)
   firstFlower.remove()
   continueStory.hidden=true
@@ -168,6 +171,9 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  repeat.onclick=start
  firstFlower.onclick=()=>{
   if(firstFlower.disabled)return
+  clearTimeout(hintTimer)
+  flowerHint.hidden=true
+  firstFlower.classList.remove('inviting')
   firstPhoto(advance=>{
    firstFlower.remove()
    if(advance)return start()
@@ -175,6 +181,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
    continueStory.focus({preventScroll:true})
   })
  }
+ flowerHint.onclick=()=>firstFlower.click()
  continueStory.onclick=start
  letter.onclick=()=>readLetter(1,()=>explore.click())
  explore.onclick=()=>{
@@ -182,6 +189,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   reduced.removeEventListener('change',end)
   document.body.classList.remove('playing')
   cancelAnimationFrame(birthFrame)
+  clearTimeout(hintTimer)
   panel.remove()
   finish()
   document.querySelector('#garden').focus({preventScroll:true})
@@ -203,6 +211,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
    firstFlower.disabled=false
    firstFlower.classList.add('inviting')
    firstFlower.focus({preventScroll:true})
+   hintTimer=setTimeout(()=>{flowerHint.hidden=false},6000)
   }
  }
  sprout(born)

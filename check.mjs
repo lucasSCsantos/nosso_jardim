@@ -279,6 +279,28 @@ async function checkReplay(browser){
  await page.close()
  console.log('reprodução OK')
 }
+async function checkScreen(browser){
+ const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+ page.setDefaultTimeout(8000)
+ await page.addInitScript(()=>{
+  const request=navigator.wakeLock.request.bind(navigator.wakeLock)
+  window.locks=[]
+  navigator.wakeLock.request=async type=>{
+   const lock=await request(type)
+   window.locks.push(lock)
+   return lock
+  }
+ })
+ await page.goto('http://localhost:4173/')
+ await page.waitForFunction(()=>window.locks[0]?.type==='screen')
+ await page.evaluate(async()=>{
+  await window.locks[0].release()
+  document.dispatchEvent(new Event('visibilitychange'))
+ })
+ await page.waitForFunction(()=>window.locks[1]?.released===false)
+ await page.close()
+ console.log('Tela ativa no celular OK')
+}
 async function checkVisit(browser){
  const page=await browser.newPage({timezoneId:'Asia/Tokyo',hasTouch:true})
  page.setDefaultTimeout(5000)
@@ -603,7 +625,9 @@ const news=process.argv.includes('--news'),replay=process.argv.includes('--repla
 const presentation=process.argv.includes('--presentation')
 const years=process.argv.includes('--years')
 const admin=process.argv.includes('--admin')
-const full=!process.argv.includes('--hud')&&!admin&&!news&&!replay&&!presentation&&!years
+const screen=process.argv.includes('--screen')
+const full=!process.argv.includes('--hud')&&!admin&&!news&&!replay&&!presentation&&!years&&!screen
+if(full||screen)await checkScreen(b)
 if(full||admin)await checkAdmin(b)
 if(full||years)await checkAnnualGardens(b)
 if(full||presentation)await checkPresentationLayout(b)

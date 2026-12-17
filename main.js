@@ -26,7 +26,28 @@ if(admin&&(hosted||!desktop.matches||navigator.userAgentData?.mobile)){
  document.body.innerHTML='<div class="unavailable"><h2>Disponível apenas no computador</h2><a href="/">Voltar ao jardim</a></div>'
 }else await startApp()
 
+function keepScreenOn(){
+ if(!navigator.wakeLock||!matchMedia('(any-pointer: coarse)').matches)return
+ let lock,pending=false
+ async function request(){
+  if(document.hidden||pending||(lock&&!lock.released))return
+  pending=true
+  try{
+   lock=await navigator.wakeLock.request('screen')
+  }catch{
+   // O sistema pode recusar o pedido para poupar bateria.
+  }finally{
+   pending=false
+  }
+ }
+ // O navegador libera o bloqueio ao ocultar a página.
+ document.addEventListener('visibilitychange',request)
+ document.addEventListener('pointerdown',request,{once:true})
+ request()
+}
+
 async function startApp(){
+if(!admin)keepScreenOn()
 if(!hosted)await loadSettings()
 if(!admin)paint($('#sky'))
 let skyYear=1

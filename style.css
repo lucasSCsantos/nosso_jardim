@@ -98,7 +98,7 @@ header,aside,footer,main,#stage,#pins button{position:fixed;z-index:2}
 header{top:4%;left:4%;right:4%;gap:12px}
 .brand{margin-right:auto;gap:7px;font-size:15px}
 .brand img{width:36px;transform:rotate(-13deg)}
-button{cursor:pointer;color:inherit;border:none;font:inherit;gap:9px;background:transparent;border-radius:99px;min-height:44px;min-width:44px;transition:background .15s,transform .15s}
+button{cursor:pointer;color:inherit;border:none;font:inherit;gap:9px;background:transparent;border-radius:99px;min-height:44px;min-width:44px;transition:background .15s,transform .15s;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button:hover{background:#fff9}
 button:active{scale:.96}
 button:disabled{opacity:.36;cursor:default}

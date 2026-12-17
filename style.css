@@ -6,17 +6,19 @@ body:after{content:'';background:linear-gradient(transparent 72%,#1f321b66);poin
 #garden{touch-action:none;cursor:grab}
 #replay,.playing :is(header,main,aside,footer,#stage,#pins){display:none}
 .entering :is(header,main,aside,footer,#stage,#pins,.proto-picker){visibility:hidden}
-.entering :is(#garden,#replay time){opacity:0}
+.entering #replay time{opacity:0}
+.entering #garden{pointer-events:none}
 .playing #garden{z-index:1;pointer-events:none}
 .playing .proto-picker{display:none}
 .playing #replay{display:block}
 #replay:before{content:'';position:fixed;inset:0;opacity:var(--sunset);background:radial-gradient(circle at 68% 29%,#fffde3 0 3.5vmin,#ffdc8c99 3.7vmin,transparent 26vmin),linear-gradient(#e69289,#ffc17a 32%,transparent 53%)}
 #replay time,#replay .dock{position:fixed;z-index:2;left:50%;transform:translateX(-50%);white-space:nowrap}
-#replay time{top:9%;font:600 clamp(25px,6vw,46px) 'Cormorant Garamond',serif}
+#replay time{top:7dvh;min-height:44px;display:flex;align-items:center}
 #replay .dock{bottom:max(5%,env(safe-area-inset-bottom))}
 #replay button{margin:0;padding:0 16px}
 #readLetter{position:fixed;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:min(32dvh,88vw);height:32dvh;background:transparent}
-#readLetter span{position:absolute;top:100%;white-space:nowrap;padding:10px 20px;border-radius:32px;background:#fff9e9;color:#763d26;box-shadow:0 3px 14px #6e391d30}
+#readLetter span:not([hidden]){position:absolute;top:100%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap;padding:12px 20px;border-radius:32px;background:#fff9e9;color:#803545;box-shadow:0 3px 14px #6e391d30;animation-name:flower-hint}
+@media(max-height:420px){#readLetter span:not([hidden]){top:50%;left:calc(100% + 8px);transform:translateY(-50%);animation:none}}
 #readLetter:hover span{background:white}
 #readLetter:active{scale:1}
 .letter{padding:12px 6% 0}
@@ -39,6 +41,16 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #welcome strong span{display:inline-block;color:inherit;white-space:pre;animation:story-word .65s var(--ease-out) both}
 #welcome .touch-hint{font-size:14px;display:flex;align-items:center;gap:12px}
 #welcome .touch-hint[hidden]{display:flex;visibility:hidden;opacity:0;animation:none}
+#welcome.opening{align-content:start;padding:7dvh 0 0;background:none}
+#welcome.opening button{width:min(91vw,720px);max-width:none;border-radius:0}
+#welcome.opening strong,#replay time{font:600 clamp(min(32px,9vw),min(8vw,7.5vh),62px)/1.08 'Cormorant Garamond',serif;letter-spacing:-.035em;text-shadow:0 1px 14px rgb(255 248 234 / var(--date-glow,1))}
+.entering:not(.playing) #welcome.opening,#replay:after{
+ background:radial-gradient(ellipse min(65vw,620px) 18vh at 50% 11dvh,#fff8eae8,#fff8ea96 62%,transparent),linear-gradient(#fff8eabc,#fff8ea75 22%,transparent 44%)
+}
+#replay:after{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;opacity:var(--date-glow,1)}
+body:has(dialog.print[open]) #replay:after{visibility:hidden}
+#welcome.opening .touch-hint{position:absolute;bottom:max(7dvh,env(safe-area-inset-bottom));background:#fff8eaf2;box-shadow:0 4px 20px #344c3933;padding:14px 22px;border-radius:40px}
+@media(max-height:550px){#welcome.opening strong,#replay time{font-size:min(5vw,7vh)}}
 .touch-hint{animation:hint-arrive .5s var(--ease-out) both}
 .touch-hint:before{content:'';display:block;flex:none;width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 0 5px #b74f6015;animation:invite-touch 3.2s ease-in-out infinite}
 #welcome .leaving strong,#welcome .leaving .touch-hint{animation:story-leave .22s var(--ease-out) both}
@@ -46,16 +58,15 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 @keyframes story-leave{to{opacity:0;transform:translateY(-12px)}}
 @keyframes hint-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @keyframes invite-touch{0%,100%{transform:scale(.92);opacity:.55}45%{transform:scale(1.14);opacity:1}}
-#firstFlower{position:fixed;z-index:2;width:78px;height:78px;transform:translate(-50%,-50%);border:1px solid transparent}
+#firstFlower{position:fixed;z-index:2;width:min(35dvh,85vw);height:36dvh;transform:translate(-50%,-50%);background:transparent}
 #firstFlower:active{scale:1}
-#firstFlower.inviting{border-color:#fffcf1b3;box-shadow:0 0 0 9px #fffcf130}
-#firstFlower.inviting:before,#firstFlower.inviting:after{content:'';position:absolute;inset:-7px;border:1px solid #fffaf0;border-radius:50%;pointer-events:none;animation:flower-ripple 2.8s var(--ease-out) infinite}
-#firstFlower.inviting:after{animation-delay:-1.4s}
+#replay .inviting:before,#replay .inviting:after{content:'';position:absolute;inset:calc(50% - 36px);border:1.5px solid #98394caa;border-radius:50%;pointer-events:none;animation:flower-ripple 2.8s var(--ease-out) infinite}
+#replay .inviting:after{animation-delay:-1.4s}
 @keyframes flower-ripple{from{opacity:.75;transform:scale(.92)}to{opacity:0;transform:scale(1.55)}}
 #flowerHint{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;background:#fffcf1f2;padding:12px 20px!important;color:#803545;box-shadow:0 3px 16px #3334151a;animation-name:flower-hint}
 @keyframes flower-hint{from{opacity:0;transform:translate(-50%,9px)}to{opacity:1;transform:translate(-50%,0)}}
 #continueStory{position:fixed;z-index:2;left:50%;bottom:max(6%,env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;animation-name:flower-hint}
-.discovering .dock{display:none}
+#replay .dock[hidden]{display:none}
 .print .story-next{font-size:14px;gap:10px}
 .print .story-next[hidden]{display:flex;visibility:hidden;animation:none}
 .print:has(.story-next) .copy{padding-bottom:12px}
@@ -107,7 +118,7 @@ dialog.year-welcome[open]{inset:0;width:100vw;max-width:none;height:100dvh;max-h
 }
 @media(prefers-reduced-motion:reduce){
  #welcome strong span,.touch-hint,.letter-sheet{animation:gentle-reveal .2s ease both!important}
- #firstFlower.inviting:before,#firstFlower.inviting:after{animation:none;opacity:.45}
+ #replay .inviting:before,#replay .inviting:after{animation:none;opacity:.45}
  .touch-hint:before,.envelope,.seal{animation:none}
  .seal{display:none}
  .envelope-flap{animation:none;transform:translateZ(9px) rotateX(-180deg)}

@@ -6,6 +6,8 @@ Protótipo de um presente de primeiro aniversário de namoro, feito com Three.js
 
 Use Node 22.23 ou compatível. Execute `npm ci`, `npm run build` e `npm run preview`. Abra [o jardim](http://localhost:4173/) ou [o comparador](http://localhost:4173/?v=1). O comparador aceita 1, 2, 3, setas e R para repetir o crescimento. Para editar o código, use `npm run dev`. O service worker é gerado no build.
 
+Para simular a primeira visita, abra o [ensaio do aniversário](http://localhost:4173/?ensaio=1). Veja o [roteiro da apresentação](docs/apresentacao.md) para conferir a brisa, a câmera e os controles das repetições.
+
 - Arraste para os lados e use + ou − para aproximar ou afastar.
 - Toque na câmera sobre uma tulipa. Em locais densos alguns marcadores ficam ocultos para evitar sobreposição. O álbum dá acesso a todas as datas com lembranças.
 - Em Álbum, escolha Adicionar lembrança. Escolha um dia, uma ou mais fotos e um bilhete. Salvar novamente para a mesma data adiciona fotos e atualiza o texto. Ocultar exemplos remove as ilustrações da navegação.
@@ -23,7 +25,7 @@ Use o mesmo navegador, endereço e porta. Antes da estreia, [abra o jardim em pr
 
 ## Escopo e limites
 
-O dia inicial é 19/12/2025, com uma flor já aberta. A data segue America/Sao_Paulo. O primeiro aniversário corresponde à flor 366. As posições são reproduzíveis, com 760 lugares antes de se repetirem. Para muitos anos será preciso ampliar o terreno. A geometria é agrupada em terreno, flores e broto. A cena só renderiza durante crescimento ou interação. É necessário WebGL 2.
+O dia inicial é 19/12/2025, com uma flor já aberta. A data segue America/Sao_Paulo. O primeiro aniversário corresponde à flor 366. As posições são reproduzíveis, com 760 lugares antes de se repetirem. Para muitos anos será preciso ampliar o terreno. A geometria é agrupada em terreno, flores e broto. A brisa mantém a cena em movimento durante a introdução e a primeira lembrança. É necessário WebGL 2.
 
 No modo local, as fotos ficam na origem do navegador. Mudar de porta, aparelho ou navegador não transfere as fotos. Limpar os dados do site pode apagá-las. Mantenha os originais.
 

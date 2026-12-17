@@ -1,5 +1,6 @@
 import {attachment} from './attachment'
 import {defaults,settings,saveSettings} from './preferences'
+import {openings,activeOpening} from './openings'
 
 export function adminPanel({years,year,select,edit,entries,thumb,date}){
  const root=document.createElement('div')
@@ -63,6 +64,21 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
   }
  }
  function presentation(){
+  const styles=document.createElement('fieldset')
+  styles.className='opening-options'
+  styles.disabled=true
+  styles.innerHTML='<legend>Movimento da câmera</legend>'
+  for(const item of openings){
+   const label=document.createElement('label')
+   const radio=document.createElement('input')
+   radio.type='radio'
+   radio.name='opening'
+   radio.checked=item===activeOpening
+   label.append(radio,item.name)
+   styles.append(label)
+  }
+  editor.append(styles)
+  editor.insertAdjacentHTML('beforeend','<small class="opening-note">A abertura está fixa em '+activeOpening.name+'. As outras opções estão reservadas para uso futuro.</small>')
   const fields=settings.messages.map((message,i)=>{
    const label=document.createElement('label')
    label.textContent='Frase '+(i+1)

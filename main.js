@@ -52,9 +52,6 @@ if(!admin)keepScreenOn()
 if(!hosted)await loadSettings()
 if(!admin)paint($('#sky'))
 let skyYear=1
-const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'))
-$('#experience').replaceWith($('#experience').content)
-const field=admin?null:garden($('#garden'))
 const startDate='2025-12-19'
 const start=Date.parse(startDate),day=86400000
 const startYear=Number(startDate.slice(0,4))
@@ -68,6 +65,14 @@ const bloomHour=18
 const iso=i=>new Date(start+i*day).toISOString().slice(0,10)
 const date=i=>new Date(start+i*day).toLocaleDateString('pt-BR',{dateStyle:'long',timeZone:'UTC'})
 const first=year=>index((startYear+year-1)+startDate.slice(4))
+let field
+function mountGarden(){
+ $('#experience').replaceWith($('#experience').content)
+ if(!admin)field=garden($('#garden'))
+ return field
+}
+if(admin)mountGarden()
+const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'),mountGarden,first(2)+1)
 const lastDay=year=>Math.min(today(),first(year+1))
 const label=year=>year+'º jardim'
 function availableYear(){

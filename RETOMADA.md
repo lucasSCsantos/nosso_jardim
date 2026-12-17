@@ -18,7 +18,7 @@ Ao mexer na câmera, preservar a sensação de uma Polaroid física. A foto fica
 
 Retomar a partir da gravação de lembranças e do álbum em `main.js`. As mensagens de introdução e o texto da carta em `openLetter` são exemplos. O plano aprovado para as próximas entregas ficou nos arquivos locais e no Obsidian Compartilhado, em `Projetos/Nosso jardim/Planejamento/aniversario/`.
 
-- **05 · Ver do início** — Só iniciar ao toque. Mostrar a tulipa branca sozinha e fazer o primeiro ano florescer em ordem durante 20 segundos efetivos. Terminar ao pôr do sol com a dourada centralizada, aguardando o toque. Permitir pausar, retomar, pular e repetir. Com movimento reduzido, oferecer a cena final direta. Preservar a data real, as lembranças e o estado de leitura.
+- **05 · Ver do início** — A tulipa branca abre a Polaroid. Continuar inicia o recuo da câmera e a passagem do ano. A dourada abre a carta por toque. Pausar e pular ficam disponíveis nas repetições. Ver [decisões de câmera, brisa e controles](docs/apresentacao.md).
 - **06 · Carta** — A dourada de encerramento abre a carta mesmo sem foto. Dar acesso às fotos pela carta. Fechar mantém o jardim atual. Abrir o próximo exige escolha explícita e repetir a ação não duplica jardins.
 - **07 · Novidades** — No mesmo navegador, marcar uma novidade por gravação bem-sucedida com fotos novas ou primeiro bilhete. Correção, cancelamento e falha não geram aviso. Persistir até abrir aquela lembrança, identificada por jardim e data.
 - **08 · Celular** — Depende de 07, publicação privada e sincronização. Pedir permissão por ação explícita. Enviar um aviso discreto por gravação, sem expor foto ou bilhete, e abrir a ocorrência correta. Validar em dois aparelhos. Sem permissão, manter os avisos no álbum.

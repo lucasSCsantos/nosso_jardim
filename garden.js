@@ -139,15 +139,18 @@ function plant(grid,x,z,seed,tulipColor,glow,growth,theme,annual=false){
  }
  return new T.Vector3(X,Y+(lupine?.62:tulip?.46:.13+.23*(1-growth))*s,z)
 }
-function bendFlowers(mesh,roots,wind){
+function bendFlowers(mesh,roots,wind,wave){
  const positions=mesh.geometry.getAttribute('position')
  const flex=new Float32Array(positions.count*3)
+ const sprout=wave?new Float32Array(positions.count*4):null
  let start=0
  for(const {x,y,z,slot,end} of roots){
   // A onda atravessa o canteiro. Cada haste responde com um pequeno atraso próprio.
   const phase=.74*x+.43*z+.25*sin(slot*17)
   const ripple=.41*z-.53*x+1.1*cos(slot*13)
+  const delay=slot===0?-.18:Math.hypot(x+1,z)*.043+.04
   for(;start<end;start++){
+   if(sprout)sprout.set([x,y,z,delay],start*4)
    const height=Math.max(0,positions.getY(start)-y)
    flex[start*3]=height*Math.min(1,height)
    flex[start*3+1]=phase
@@ -155,6 +158,8 @@ function bendFlowers(mesh,roots,wind){
   }
  }
  mesh.geometry.setAttribute('flex',new T.BufferAttribute(flex,3))
+ if(sprout)mesh.geometry.setAttribute('sprout',new T.BufferAttribute(sprout,4))
+ mesh.material.customProgramCacheKey=()=>wave?'wave':'breeze'
  mesh.material.onBeforeCompile=shader=>{
   shader.uniforms.breeze=wind
   shader.vertexShader='attribute vec3 flex; uniform vec2 breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -163,6 +168,14 @@ function bendFlowers(mesh,roots,wind){
    float ripple = sin(breeze.x * 2.07 - flex.z);
    transformed.xz += flex.x * breeze.y * vec2(.032 * wave + .012 * ripple, .011 * wave - .007 * ripple);
   `)
+  if(wave){
+   shader.uniforms.bloomProgress=wave
+   shader.vertexShader='attribute vec4 sprout; uniform float bloomProgress;\n'+shader.vertexShader.replace(
+    '#include <project_vertex>',
+    `float growth=smoothstep(sprout.w,sprout.w+.16,bloomProgress);
+     transformed=mix(sprout.xyz,transformed,growth);
+     #include <project_vertex>`)
+  }
  }
 }
 export function garden(canvas){
@@ -188,20 +201,25 @@ export function garden(canvas){
  }
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
- let sequence,solo=false
+ let sequence,opening,solo=false
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const wind={value:new T.Vector2()}
  let frame,lastFrame
- function breeze(now){
-  frame=requestAnimationFrame(breeze)
+ function advanceWind(now){
   if(lastFrame===undefined)lastFrame=now
   const elapsed=now-lastFrame
-  if(elapsed<32)return
+  if(elapsed<32)return false
   lastFrame=now
   const dt=Math.min(elapsed,100)/1000
   wind.value.x+=dt
-  wind.value.y=Math.min(1,wind.value.y+dt)
+  if(!sequence||opening)wind.value.y=Math.min(1,wind.value.y+dt)
+  return true
+ }
+ function breeze(now){
+  frame=requestAnimationFrame(breeze)
+  if(!advanceWind(now))return
   // A câmera e os botões das lembranças não precisam de novo layout a cada quadro.
+  if(opening)frameOpening()
   renderer.render(scene,camera)
  }
  function syncBreeze(){
@@ -209,8 +227,9 @@ export function garden(canvas){
   lastFrame=undefined
   if(reduced.matches){
    wind.value.set(0,0)
+   if(opening)frameOpening()
    if(plants)renderer.render(scene,camera)
-  }else if(plants&&!sequence&&!document.hidden&&!document.querySelector('dialog[open]')){
+  }else if(plants&&(!sequence||opening||sequence.waiting)&&!document.hidden&&(sequence?.waiting||!document.querySelector('dialog[open]'))){
    frame=requestAnimationFrame(breeze)
   }
  }
@@ -219,20 +238,70 @@ export function garden(canvas){
  document.addEventListener('toggle',event=>{
   if(event.target instanceof HTMLDialogElement)syncBreeze()
  },true)
- function beginYear(days,marker){
-  if(sequence?.first){scene.remove(sequence.first.mesh);sequence.first.mesh.geometry.dispose();sequence.first.mesh.material.dispose()}
-  sequence={ends:[],progress:0}
-  viewState={days,memories:new Map(marker?[[0,marker]]:[]),view:0,calendar:{year:1,length:days}}
+ function beginOpening(days,pose,grow){
+  opening={pose,wave:grow?{value:0}:null}
+  prepareYear(days)
+ }
+ function frameOpening(){
+  const shot=opening.pose(reduced.matches)
+  opening.lastShot=shot
+  if(opening.wave){
+   opening.wave.value=shot.wave
+   glowMaterial.opacity=shot.wave>.99?1:0
+  }
+  scene.fog.density=T.MathUtils.lerp(.038,.013,T.MathUtils.smoothstep(shot.eye[1],5,22))
+  camera.position.fromArray(shot.eye)
+  camera.lookAt(...shot.target)
+ }
+ function prepareYear(days){
+  // Preparar também o timelapse para não reconstruir o jardim no último toque.
+  sequence={ends:[],progress:0,retreat:0,alignment:1,neighbors:[],breeze:wind.value.y}
+  viewState={days,memories:new Map(),view:0,calendar:{year:1,length:days}}
   rebuild(days-1)
  }
- function reveal(index,fraction,bloom,opening=1){
+ function beginYear(days,marker){
+  if(!opening)prepareYear(days)
+  sequence.arrival=opening?.lastShot
+  sequence.breeze=wind.value.y
+  opening=null
+  plants.geometry.setDrawRange(0,0)
+  selected.mesh.visible=false
+  for(const {mesh} of sequence.neighbors)scene.add(mesh)
+  if(marker)points=[{point:sequence.first.center,node:marker}]
+  syncBreeze()
+ }
+ function isolateFirst(progress){
+  const {neighbors}=sequence
+  sequence.alignment=progress
+  if(!reduced.matches)advanceWind(performance.now())
+  // As flores mais distantes voltam ao chão primeiro, com uma breve sobreposição.
+  const step=progress*(neighbors.length+2)
+  neighbors.forEach(({mesh,base},i)=>{
+   const scale=1-T.MathUtils.smoothstep(step,i,i+3)
+   mesh.scale.setScalar(scale)
+   mesh.position.copy(base).multiplyScalar(1-scale)
+   if(!scale&&mesh.parent){
+    scene.remove(mesh)
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+   }
+  })
+  if(progress===1){
+   neighbors.length=0
+   sequence.waiting=true
+   syncBreeze()
+  }
+  draw()
+ }
+ function reveal(index,fraction,bloom,retreat){
+  if(sequence.waiting){
+   sequence.waiting=false
+   syncBreeze()
+  }
+  if(retreat<1&&!reduced.matches)advanceWind(performance.now())
   plants.geometry.setDrawRange(0,sequence.ends[index]??0)
   sequence.index=index
-  const {mesh,base}=sequence.first
-  mesh.visible=index>=0&&opening>0
-  const scale=.15+.85*opening
-  mesh.scale.setScalar(scale)
-  mesh.position.copy(base).multiplyScalar(1-scale)
+  sequence.retreat=retreat
   selected.mesh.visible=bloom>0
   sequence.bloom=bloom
   sequence.progress=fraction
@@ -242,7 +311,9 @@ export function garden(canvas){
   camera.zoom=1
   const t=sequence.progress
   const close=T.MathUtils.smoothstep(t,.79,1)
-  const wide=T.MathUtils.smoothstep(t,.07,.36)
+  const {arrival,first,alignment}=sequence
+  const wide=T.MathUtils.smoothstep(sequence.retreat,0,1)
+  wind.value.y=reduced.matches?0:sequence.breeze*(1-wide)
   const {mesh,base,center}=selected
   const rise=T.MathUtils.smoothstep(sequence.bloom,0,.58)
   const open=T.MathUtils.smoothstep(sequence.bloom,.32,1)
@@ -255,9 +326,21 @@ export function garden(canvas){
   mesh.scale.setScalar(scale)
   mesh.position.copy(base).multiplyScalar(1-scale)
   const target=center.clone().multiplyScalar(fullScale).addScaledVector(base,1-fullScale)
-  camera.position.set(-1+wide,2.3+wide*3,5+wide*6)
+  // Contornar a tulipa mantendo a distância, até olhar de frente para as pétalas.
+  const focus=first.center.clone()
+  const offset=new T.Vector3(0,.38,camera.aspect<1?1.65:1.32)
+  if(arrival&&alignment<1){
+   const u=T.MathUtils.smoothstep(alignment,0,1)
+   const start=new T.Vector3(...arrival.target)
+   const delta=new T.Vector3(...arrival.eye).sub(start)
+   const angle=Math.atan2(delta.x,delta.z)*(1-u)
+   const radius=T.MathUtils.lerp(Math.hypot(delta.x,delta.z),offset.z,u)
+   offset.set(radius*sin(angle),T.MathUtils.lerp(delta.y,offset.y,u),radius*cos(angle))
+   focus.lerpVectors(start,first.center,u)
+  }
+  camera.position.copy(focus).add(offset).lerp(new T.Vector3(0,5.3,11),wide)
   camera.position.lerp(target.clone().add(new T.Vector3(0,.8,5.4)),close)
-  camera.lookAt(new T.Vector3(-1+wide,1.15,0).lerp(target,close))
+  camera.lookAt(focus.lerp(new T.Vector3(0,1.15,0),wide).lerp(target,close))
   camera.updateProjectionMatrix()
  }
  function frameFlower(){
@@ -293,11 +376,13 @@ export function garden(canvas){
  camera.position.set(dx,mode===1?(mobile?45:32):mobile?5:4,z)
  camera.rotation.x=mode===1?-1.10:mobile?-.285:-.195
  camera.zoom=Math.exp(zoom)
- if(sequence)frameYear()
+ if(opening){frameOpening();camera.updateProjectionMatrix()}
+ else if(sequence)frameYear()
  else if(solo)frameDaily()
  else if(selected)frameFlower()
  else camera.updateProjectionMatrix()
  renderer.render(scene,camera)
+ if(!points?.length)return
  let visible=[]
  const title=document.querySelector("main").getBoundingClientRect()
  const limit=title.bottom+60
@@ -352,7 +437,7 @@ export function garden(canvas){
  const count=Math.max(days,(index??-1)+1)
  for(let i=solo?index:0;i<count;i++){
  if(i>=days&&i!==index)continue
- const closing=i===length-1,opening=i===0&&year>1
+ const closing=i===length-1,firstOfYear=i===0&&year>1
  // Alternar as extremidades mantém a tulipa na mesma posição nos dois jardins.
  let slot=i
  if(i===0)slot=year%2?0:365
@@ -368,27 +453,40 @@ export function garden(canvas){
  x+=(rand()-.5)*.57;z+=(rand()-.5)*.52
  }
  const node=memories.get(i)
- const glow=opening||closing?new T.Sprite(glowMaterial):null
+ const glow=firstOfYear||closing?new T.Sprite(glowMaterial):null
  const flower=i===index||sequence&&i===0?batch():all
  const start=flower.vertexCount
  const color=i===0&&year===1?'#fffdf6':node||(!solo&&i===index)?(theme.accent||(year===1?'#f84d78':theme.petals[0])):null
  const stage=i===today?growth:1
- const annual=year>1&&!opening&&!closing&&(i===1||i%7===1)
+ const annual=year>1&&!firstOfYear&&!closing&&(i===1||i%7===1)
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage,theme,annual)
- if(!sequence){
+ if(!sequence||opening||i===0){
   const root={x,y:ground(x,z),z,slot,end:flower.vertexCount}
   if(flower===all)roots.push(root)
   else flower.root=root
  }
  if(sequence&&i===0){
   const mesh=flower.mesh()
+  bendFlowers(mesh,[flower.root],wind,opening?.wave)
+  // O ponto devolvido por plant fica na ponta das pétalas.
+  point.y-=.19
   scene.add(mesh)
-  sequence.first={mesh,base:new T.Vector3(x,ground(x,z),z)}
+  sequence.first={mesh,center:point,base:new T.Vector3(x,ground(x,z),z)}
+ }else if(opening&&!reduced.matches){
+  const base=new T.Vector3(x,ground(x,z),z)
+  const distance=Math.hypot(x-sequence.first.base.x,z-sequence.first.base.z)
+  if(distance<=3){
+   const neighbor=batch()
+   plant(neighbor.grid,x,z,slot+1,color,glow,stage,theme,annual)
+   const mesh=neighbor.mesh()
+   bendFlowers(mesh,[{x,y:base.y,z,slot,end:neighbor.vertexCount}],wind)
+   sequence.neighbors.push({mesh,base,distance})
+  }
  }
  if(sequence)sequence.ends.push(all.indexCount)
  if(i===index){
   const mesh=flower.mesh()
-  if(!sequence)bendFlowers(mesh,[flower.root],wind)
+  if(!sequence||opening)bendFlowers(mesh,[flower.root],wind,opening?.wave)
   if(sequence){
    // O botão compartilha os vértices da flor aberta. A GPU interpola as duas formas.
    const bud=batch()
@@ -396,6 +494,8 @@ export function garden(canvas){
    sequence.fullLight=glow.position.clone()
    plant(bud.grid,x,z,slot+1,color,glow,0,theme,annual)
    sequence.budLight=glow.position.clone()
+   glow.position.copy(sequence.fullLight)
+   glow.scale.setScalar(1.86)
    mesh.geometry.morphAttributes.position=[new T.Float32BufferAttribute(bud.positions,3)]
    mesh.updateMorphTargets()
   }
@@ -408,13 +508,13 @@ export function garden(canvas){
  if(node&&!solo)points.unshift({point,node,start,end:flower.vertexCount})
  }
  plants=all.mesh()
- if(roots.length)bendFlowers(plants,roots,wind)
+ if(roots.length)bendFlowers(plants,roots,wind,opening?.wave)
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
  if(sequence){
+  sequence.neighbors.sort((a,b)=>b.distance-a.distance)
   sequence.bloom=0
-  plants.geometry.setDrawRange(0,sequence.ends[0])
-  selected.mesh.visible=false
+  if(!opening){plants.geometry.setDrawRange(0,0);selected.mesh.visible=false}
  }
  resize()
  syncBreeze()
@@ -459,7 +559,7 @@ export function garden(canvas){
  const target=points.find(({start,end})=>hit.face.a>=start&&hit.face.a<end)
  target?.node.click()
  })
- return {show,adjust,highlight,restore,bindMarker,beginYear,reveal}
+ return {show,adjust,highlight,restore,bindMarker,beginOpening,refreshOpening:draw,beginYear,isolateFirst,reveal}
 }
 
 

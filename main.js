@@ -213,7 +213,9 @@ function openLetter(owner,exit){
  const message=owner===1
   ?'Há um ano, perto das seis, eu te fiz uma pergunta. Hoje, quando olho pra esse jardim, penso em todos os dias que vieram depois do seu sim.'
   :'Mais um ano nosso floresceu. Ainda gosto de lembrar daquele fim de tarde em que a gente começou.'
- popup('<div class="envelope" aria-hidden="true"><div class="envelope-back"></div><div class="envelope-flap"></div><div class="envelope-front"></div><span class="seal">♥</span></div><div class="letter-sheet"><article class="letter"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article><div class="letter-actions">'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button></div></div>')
+ const envelope='<div class="envelope" aria-hidden="true"><div class="envelope-back"></div><div class="envelope-flap"></div><div class="envelope-front"></div><span class="seal">♥</span></div>'
+ const paper='<div class="letter-sheet"><article class="letter" tabindex="0" aria-label="Conteúdo da carta"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+icon('heart')+'</article></div>'
+ popup('<div class="stationery-scene"><div class="stationery-stage">'+envelope+paper+'</div></div><div class="letter-actions"><small>Deslize o papel para ler toda a carta</small>'+photos+'<button class="action" id="nextGarden">'+(next<=opened?'Ir para o '+label(next):'Abrir o próximo jardim')+'</button></div>')
  modal.classList.add('correspondence')
  modal.setAttribute('aria-label','Carta de aniversário')
  if(photos)$('#letterPhotos').onclick=()=>{

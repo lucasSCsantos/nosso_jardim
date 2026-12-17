@@ -8,7 +8,8 @@ import './controls.css'
 import picker from './picker.html?raw'
 import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw} from 'lucide'
 import {settings,loadSettings} from './preferences'
-import {attachment} from './attachment'
+import {attachment,preparePhoto} from './attachment'
+import {parse} from 'exifr'
 import {calendar} from './calendar'
 import {paint} from './sky'
 import {garden} from './garden'
@@ -120,6 +121,36 @@ function add(item){
  old?.urls?.forEach(url=>URL.revokeObjectURL(url))
  memories.set(id,{...item,urls:item.files.map(file=>URL.createObjectURL(file))})
 }
+// Tente recuperar arquivos antigos sem alterar os originais no IndexedDB.
+const recovering=new Set()
+document.addEventListener('error',async event=>{
+ const image=event.target
+ if(!(image instanceof HTMLImageElement)||!image.matches('[data-memory]'))return
+ const url=image.src
+ image.classList.add('unavailable-photo')
+ if(hosted||recovering.has(url))return
+ const item=[...memories.values()].find(entry=>entry.urls?.includes(url))
+ const position=item?.urls.indexOf(url)
+ const file=item?.files?.[position]
+ if(!file)return
+ recovering.add(url)
+ try{
+  const copy=await preparePhoto(file)
+  if(memories.get(key(item.year,item.i))!==item)return
+  const replacement=URL.createObjectURL(copy)
+  item.urls[position]=replacement
+  for(const img of document.querySelectorAll('img[data-memory]')){
+   if(img.src!==url)continue
+   img.classList.remove('unavailable-photo')
+   img.src=replacement
+  }
+  URL.revokeObjectURL(url)
+ }catch{
+  // O bilhete e as demais fotos continuam disponíveis.
+ }finally{
+  recovering.delete(url)
+ }
+},true)
 const samples=new Map(memories)
 let loading,account=''
 function syncPrivate(){
@@ -244,7 +275,7 @@ modal.onclick=e=>{
 function thumb(item){
  if(item.demo)return '<img class="sample" style="filter:hue-rotate('+item.i+'deg)" src="/sample.svg" alt="Ilustração de exemplo">'
  if(!item.urls.length)return icon('heart')
- return '<img src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
+ return '<img data-memory src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
 }
 function openLetter(owner,exit){
  if(owner>=availableYear())return
@@ -323,6 +354,7 @@ function browsePhotos(urls){
  let position=0,start
  function move(delta){
   position=Math.max(0,Math.min(urls.length-1,position+delta))
+  image.classList.remove('unavailable-photo')
   image.src=urls[position]
   counter.textContent=(position+1)+' de '+urls.length
   const focused=document.activeElement
@@ -352,21 +384,72 @@ function browsePhotos(urls){
  }
  image.onpointercancel=()=>{start=null}
 }
+async function photoDay(file){
+ try{
+  const data=await parse(file,{pick:['DateTimeOriginal','OffsetTimeOriginal'],reviveValues:false})
+  const match=/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d:\d\d)$/.exec(data?.DateTimeOriginal)
+  if(!match)return
+  const [,y,m,d,time]=match
+  const day=y+'-'+m+'-'+d
+  if(new Date(day).toISOString().slice(0,10)!==day)return
+  // Sem fuso registrado, mantenha o dia indicado pela câmera.
+  if(!data.OffsetTimeOriginal)return day
+  return dayFormatter.format(new Date(day+'T'+time+data.OffsetTimeOriginal))
+ }catch{
+  // Uma foto sem EXIF legível ainda pode ser guardada.
+ }
+}
 function edit(i){
+ const adding=i===undefined
+ i??=current
  popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><div class="day-label">Dia'+dateInput(i)+'</div><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
  const input=$('dialog input'),files=$('dialog input[type=file]'),note=$('dialog textarea')
  attachment(files,'Escolher fotos')
  calendar(input);icons()
- let revision
+ const form=input.form
+ const submit=form.querySelector('.action')
+ let revision,manual=false,dirty=false
+ note.oninput=()=>{dirty=true}
  function sync(){
- let m=memory(index(input.value))
- revision=m?.revision||''
- note.value=m&&!m.demo?m.text:''
- $('dialog form > small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
+  const m=memory(index(input.value))
+  revision=m?.revision||''
+  if(!dirty)note.value=m&&!m.demo?m.text:''
+  form.querySelector(':scope > small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
- sync();input.onchange=sync
- $('dialog form').onsubmit=async e=>{
+ sync()
+ input.onchange=()=>{
+  manual=true
+  const target=memory(index(input.value))
+  if(target?.text&&!target.demo)dirty=false
+  sync()
+ }
+ if(adding)files.addEventListener('change',async()=>{
+  if(manual)return
+  const selection=files.files
+  submit.disabled=true
+  let value
+  for(const file of selection){
+   const day=await photoDay(file)
+   if(files.files!==selection||manual||!day||day<input.min||day>input.max||(value&&day!==value)){
+    value=undefined
+    break
+   }
+   value=day
+  }
+  if(!form.isConnected||files.files!==selection)return
+  submit.disabled=false
+  if(manual)return
+  value??=iso(i)
+  if(value===input.value)return
+  const target=memory(index(value))
+  if(dirty&&target?.text&&!target.demo)return
+  input.value=value
+  input.dispatchEvent(new Event('boundschange'))
+  sync()
+ })
+ form.onsubmit=async e=>{
  e.preventDefault()
+ if(submit.disabled)return
  const j=index(input.value),previous=memory(j)
  const text=note.value,photos=[...files.files]
  if(!previous?.urls?.length&&!photos.length&&!text.trim()){
@@ -374,8 +457,9 @@ function edit(i){
   return
  }
  const owner=year
- const form=e.currentTarget
- form.querySelector('.action').disabled=true
+ form.inert=true
+ submit.disabled=true
+ files.disabled=true
  function saved(item){
   if(hosted)memories.set(key(owner,j),item)
   else add(item)
@@ -387,8 +471,19 @@ function edit(i){
   if(preview)openDay(j,{preview:true})
  }
  function failed(message){
-  form.querySelector('.action').disabled=false
+  form.inert=false
+  submit.disabled=false
+  files.disabled=false
   form.querySelector(':scope > small').textContent=message
+ }
+ for(let n=0;n<photos.length;n++){
+  form.querySelector(':scope > small').textContent='Preparando foto '+(n+1)+' de '+photos.length+'…'
+  try{
+   photos[n]=await preparePhoto(photos[n])
+  }catch{
+   return failed('Não foi possível abrir “'+photos[n].name+'”. Escolha outra foto ou exporte em JPG ou PNG. Nada foi salvo.')
+  }
+  if(!modal.open||!form.isConnected)return
  }
  if(hosted){
   const body=new FormData()
@@ -429,7 +524,7 @@ function edit(i){
 }
 function album(){
  popup('<h2>Nosso álbum</h2><button class="action">Adicionar lembrança</button><button class="link" id="examples"></button><section></section>')
- $('.action').onclick=()=>edit(current)
+ $('.action').onclick=()=>edit()
  document.querySelector("#examples").textContent=examples?"Ocultar exemplos":"Mostrar exemplos"
  document.querySelector("#examples").onclick=()=>{
  examples=!examples
@@ -593,7 +688,7 @@ if(admin){
  const {adminPanel}=await import('./admin')
  refreshAdmin=adminPanel({
   years:availableYear(),year,select:value=>{year=value;current=lastDay(year)},
-  entries:()=>[...memories.values()],thumb,date,edit:(i=current)=>edit(i)
+  entries:()=>[...memories.values()],thumb,date,edit
  })
  icons()
  return
@@ -644,7 +739,7 @@ if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)
  window.variants=[0,1,2].map(i=>()=>{mode=i;field.adjust(0);render();return $('#stage').innerHTML})
- $('#stage').onclick=e=>{if(e.target.closest(".action"))edit(current)
+ $('#stage').onclick=e=>{if(e.target.closest(".action"))edit()
  if(e.target.closest('.polaroid'))openDay(latestMemory())}
  await import('./picker.js')
 }else render()

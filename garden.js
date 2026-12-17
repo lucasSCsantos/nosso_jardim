@@ -139,6 +139,32 @@ function plant(grid,x,z,seed,tulipColor,glow,growth,theme,annual=false){
  }
  return new T.Vector3(X,Y+(lupine?.62:tulip?.46:.13+.23*(1-growth))*s,z)
 }
+function bendFlowers(mesh,roots,wind){
+ const positions=mesh.geometry.getAttribute('position')
+ const flex=new Float32Array(positions.count*3)
+ let start=0
+ for(const {x,y,z,slot,end} of roots){
+  // A onda atravessa o canteiro. Cada haste responde com um pequeno atraso próprio.
+  const phase=.74*x+.43*z+.25*sin(slot*17)
+  const ripple=.41*z-.53*x+1.1*cos(slot*13)
+  for(;start<end;start++){
+   const height=Math.max(0,positions.getY(start)-y)
+   flex[start*3]=height*Math.min(1,height)
+   flex[start*3+1]=phase
+   flex[start*3+2]=ripple
+  }
+ }
+ mesh.geometry.setAttribute('flex',new T.BufferAttribute(flex,3))
+ mesh.material.onBeforeCompile=shader=>{
+  shader.uniforms.breeze=wind
+  shader.vertexShader='attribute vec3 flex; uniform vec2 breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float wave = sin(breeze.x * 1.18 - flex.y);
+   float ripple = sin(breeze.x * 2.07 - flex.z);
+   transformed.xz += flex.x * breeze.y * vec2(.032 * wave + .012 * ripple, .011 * wave - .007 * ripple);
+  `)
+ }
+}
 export function garden(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.1,60)
@@ -163,6 +189,36 @@ export function garden(canvas){
  let plants,points=[],mode=0,dx=0,zoom=0
  let selected,progress=0,viewState
  let sequence,solo=false
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ const wind={value:new T.Vector2()}
+ let frame,lastFrame
+ function breeze(now){
+  frame=requestAnimationFrame(breeze)
+  if(lastFrame===undefined)lastFrame=now
+  const elapsed=now-lastFrame
+  if(elapsed<32)return
+  lastFrame=now
+  const dt=Math.min(elapsed,100)/1000
+  wind.value.x+=dt
+  wind.value.y=Math.min(1,wind.value.y+dt)
+  // A câmera e os botões das lembranças não precisam de novo layout a cada quadro.
+  renderer.render(scene,camera)
+ }
+ function syncBreeze(){
+  cancelAnimationFrame(frame)
+  lastFrame=undefined
+  if(reduced.matches){
+   wind.value.set(0,0)
+   if(plants)renderer.render(scene,camera)
+  }else if(plants&&!sequence&&!document.hidden&&!document.querySelector('dialog[open]')){
+   frame=requestAnimationFrame(breeze)
+  }
+ }
+ reduced.addEventListener('change',syncBreeze)
+ document.addEventListener('visibilitychange',syncBreeze)
+ document.addEventListener('toggle',event=>{
+  if(event.target instanceof HTMLDialogElement)syncBreeze()
+ },true)
  function beginYear(days,marker){
   if(sequence?.first){scene.remove(sequence.first.mesh);sequence.first.mesh.geometry.dispose();sequence.first.mesh.material.dispose()}
   sequence={ends:[],progress:0}
@@ -291,6 +347,7 @@ export function garden(canvas){
  selected=null
  points=[]
  const all=batch()
+ const roots=[]
  const lights=[]
  const count=Math.max(days,(index??-1)+1)
  for(let i=solo?index:0;i<count;i++){
@@ -318,6 +375,11 @@ export function garden(canvas){
  const stage=i===today?growth:1
  const annual=year>1&&!opening&&!closing&&(i===1||i%7===1)
  const point=plant(flower.grid,x,z,slot+1,color,glow,stage,theme,annual)
+ if(!sequence){
+  const root={x,y:ground(x,z),z,slot,end:flower.vertexCount}
+  if(flower===all)roots.push(root)
+  else flower.root=root
+ }
  if(sequence&&i===0){
   const mesh=flower.mesh()
   scene.add(mesh)
@@ -326,6 +388,7 @@ export function garden(canvas){
  if(sequence)sequence.ends.push(all.indexCount)
  if(i===index){
   const mesh=flower.mesh()
+  if(!sequence)bendFlowers(mesh,[flower.root],wind)
   if(sequence){
    // O botão compartilha os vértices da flor aberta. A GPU interpola as duas formas.
    const bud=batch()
@@ -345,6 +408,7 @@ export function garden(canvas){
  if(node&&!solo)points.unshift({point,node,start,end:flower.vertexCount})
  }
  plants=all.mesh()
+ if(roots.length)bendFlowers(plants,roots,wind)
  for(const glow of lights)plants.add(glow)
  scene.add(plants)
  if(sequence){
@@ -353,6 +417,7 @@ export function garden(canvas){
   selected.mesh.visible=false
  }
  resize()
+ syncBreeze()
  }
  function highlight(index,amount){
  progress=amount

@@ -2,5 +2,6 @@ node_modules/
 .npm/
 dist/
 qa/
+.codex-attachments/
 *.log
 .impeccable/hook.cache.json

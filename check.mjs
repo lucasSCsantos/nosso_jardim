@@ -177,10 +177,15 @@ async function discoverFirstFlower(page,clock=false,expectedPhoto,dismiss=false)
  await page.waitForFunction(()=>!document.querySelector('#firstFlower').disabled)
  if(expectedPhoto==='sample')await page.screenshot({path:'qa/primeira-flor.png',animations:'disabled'})
  await flower.click()
+ if(expectedPhoto==='empty'){
+  await page.getByRole('button',{name:'Abrir a flor de aniversário'}).waitFor()
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  return
+ }
  await page.locator('dialog.print[open] img').waitFor()
  const image=page.locator('dialog.print img')
- if(expectedPhoto==='sample')assert.match(await image.getAttribute('src'),/sample.svg/)
- if(expectedPhoto==='photo')assert.doesNotMatch(await image.getAttribute('src'),/sample.svg/)
+ if(expectedPhoto==='sample')assert.match(await image.getAttribute('src'),/^data:image\/svg/)
+ if(expectedPhoto==='photo')assert.ok(await image.evaluate(img=>img.hasAttribute('data-memory')))
  const next=page.getByRole('button',{name:'Continuar nossa história',exact:true})
  assert.equal(await next.isVisible(),false)
  if(clock)await page.clock.fastForward(2500)
@@ -200,6 +205,7 @@ async function checkFirstPhotoDownload(browser){
  const origin='https://jardim.test'
  const urls=['/api/memories?photo=first','/api/memories?photo=second']
  const downloads=[]
+ const items=[{year:1,i:0,text:'Primeira foto',urls}]
  await page.route(origin+'/**',route=>{
   const url=new URL(route.request().url())
   if(url.pathname!=='/api/memories')return route.fulfill({path:'qa/shared'+(url.pathname==='/'?'/index.html':url.pathname)})
@@ -208,7 +214,7 @@ async function checkFirstPhotoDownload(browser){
    downloads.push(url.searchParams.get('photo'))
    return route.fulfill({path:'public/192.png',headers:{'cache-control':'private, no-store'}})
   }
-  return route.fulfill({json:{account:'jardim/',items:[{year:1,i:0,text:'Primeira foto',urls}]}})
+  return route.fulfill({json:{account:'jardim/',items}})
  })
  try{
   await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
@@ -222,6 +228,11 @@ async function checkFirstPhotoDownload(browser){
   assert.equal(await page.locator('dialog figure img').evaluate(img=>img.complete&&img.naturalWidth),192)
   assert.deepEqual(downloads,['first'],'A Polaroid deve reutilizar a primeira foto sem baixar as demais')
   console.log('Primeira foto baixada uma vez antes da apresentação')
+  items.length=0
+  await page.reload()
+  await startYear(page,false,true,'empty')
+  assert.deepEqual(downloads,['first'])
+  console.log('Apresentação sem lembranças fictícias OK')
  }finally{await page.close()}
 }
 async function checkFirstMemory(browser){

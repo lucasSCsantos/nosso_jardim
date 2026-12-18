@@ -6,6 +6,7 @@ import './style.css'
 import './picker.css'
 import './controls.css'
 import picker from './picker.html?raw'
+import sampleImage from './sample.svg?inline'
 import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw,Pencil,Download} from 'lucide'
 import {settings,loadSettings,storyText} from './preferences'
 import {attachment,preparePhoto,fitUpload} from './attachment'
@@ -122,7 +123,7 @@ function selectYear(value){
 }
 const dateInput=i=>'<input aria-label="Escolher data" type="date" hidden required min="'+iso(first(year))+'" max="'+iso(lastDay(year))+'" value="'+iso(i)+'">'
 const memories=new Map()
-let examples=localStorage.examples!=="off"
+let examples=!shared&&localStorage.examples!=='off'
 const key=(year,i)=>year+':'+i
 const memory=i=>memories.get(key(year,i))
 const readKey=item=>'read:'+account+key(item.year,item.i)
@@ -141,7 +142,9 @@ function visibleEntries(){
 }
 const visibleDays=()=>visibleEntries().filter(item=>item.year===year).map(item=>item.i)
 const latestMemory=()=>Math.max(...visibleDays().filter(i=>i<=current))
-for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
+if(!shared){
+ for(const [i,text] of [[0,'A melhor parte daquele dia foi descobrir que a gente tinha um amanhã.'],[57,'Eu ainda lembro do seu sorriso quando começou a chover.'],[125,'Se eu pudesse guardar uma tarde num potinho, seria essa.'],[204,'Você roubou meu casaco e eu ganhei mais um motivo pra te abraçar.'],[274,'A gente errou o caminho e achou nosso lugar favorito.'],[330,'Que sorte a minha dividir os domingos com você.']])memories.set(key(1,i),{year:1,i,text,demo:true})
+}
 
 const db=hosted?null:await new Promise((resolve,reject)=>{
  const req=indexedDB.open('nosso-jardim',1)
@@ -187,7 +190,7 @@ document.addEventListener('error',async event=>{
 },true)
 const samples=new Map(memories)
 let firstImage
-const firstSource=item=>item?.demo?'/sample.svg':item?.urls?.[0]
+const firstSource=item=>!shared&&item?.demo?sampleImage:item?.urls?.[0]
 function prepareFirstImage(){
  const item=memories.get(key(1,0))
  const src=firstSource(item)
@@ -335,7 +338,7 @@ modal.onclick=e=>{
  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closePopup()
 }
 function thumb(item){
- if(item.demo)return '<img class="sample" style="filter:hue-rotate('+item.i+'deg)" src="/sample.svg" alt="Ilustração de exemplo">'
+ if(!shared&&item.demo)return '<img class="sample" style="filter:hue-rotate('+item.i+'deg)" src="'+sampleImage+'" alt="Ilustração de exemplo">'
  if(!item.urls.length)return icon('heart')
  return '<img data-memory src="'+item.urls[0]+'" alt="Foto de '+date(item.i)+'">'
 }
@@ -385,8 +388,7 @@ function openLetter(owner,exit){
 function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  const owner=letterOwner??year
  let item=memories.get(key(owner,i))
- if(firstMemory&&!item)item=samples.get(key(1,0))
- if(firstMemory&&settings.story.firstNote)item={...item,text:settings.story.firstNote}
+ if(firstMemory&&settings.story.firstNote)item={urls:[],...item,text:settings.story.firstNote}
  if(!item||(!firstMemory&&!examples&&item.demo))return edit(i)
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
@@ -418,6 +420,7 @@ function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  }
 }
 function openFirstPhoto(done){
+ if(!memories.has(key(1,0))&&!settings.story.firstNote)return done()
  openDay(0,{letterOwner:1,preview:true,firstMemory:true})
  afterPopupClose=done
  const button=document.createElement('button')
@@ -693,13 +696,19 @@ function edit(i){
  }
 }
 function album(){
- popup('<h2>Nosso álbum</h2><button class="action">Adicionar lembrança</button><button class="link" id="examples"></button><section></section>')
+ popup('<h2>Nosso álbum</h2><button class="action">Adicionar lembrança</button><section></section>')
  $('.action').onclick=()=>edit()
- document.querySelector("#examples").textContent=examples?"Ocultar exemplos":"Mostrar exemplos"
- document.querySelector("#examples").onclick=()=>{
- examples=!examples
- localStorage.examples=examples?"on":"off"
- render();album()
+ if(!shared){
+  const toggle=document.createElement('button')
+  toggle.id='examples'
+  toggle.className='link'
+  toggle.textContent=examples?'Ocultar exemplos':'Mostrar exemplos'
+  toggle.onclick=()=>{
+   examples=!examples
+   localStorage.examples=examples?'on':'off'
+   render();album()
+  }
+  $('section').before(toggle)
  }
  const entries=visibleEntries().map(item=>({item,count:unread(item)}))
  entries.sort((a,b)=>(b.count>0)-(a.count>0)||b.item.i-a.item.i||b.item.year-a.item.year)

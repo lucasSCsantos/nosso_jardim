@@ -257,12 +257,13 @@ export async function firstVisit(welcome,mountGarden,days,installer,sound){
  if(rehearsal)rehearsalControls()
  const now=simulate?()=>premiere:Date.now
  const replay=simulate||(!prepare&&!localStorage.introductionSeen)
- if(replay||(!prepare&&now()<premiere)){
+ const waited=!prepare&&now()<premiere
+ if(replay||waited){
   const title=welcome.querySelector('h1')
   if(title.textContent!==settings.story.waitingTitle)title.textContent=settings.story.waitingTitle
   installer.show(settings.story)
   welcome.hidden=false
-  if(now()<premiere)await waitForPremiere(welcome)
+  if(waited)await waitForPremiere(welcome)
   welcome.querySelector('#untilPremiere').hidden=true
   if(replay){
    const begin=welcome.querySelector('#beginStory')
@@ -281,10 +282,10 @@ export async function firstVisit(welcome,mountGarden,days,installer,sound){
   await introduction(welcome,field,days)
  }
  else welcome.remove()
- return {now,replay}
+ return {now,replay,waited}
 }
 
-export function playYear(field,days,date,finish,readLetter,firstPhoto){
+export function playYear(field,days,date,finish,readLetter,firstPhoto,photoReady){
  document.body.append(document.querySelector('#yearScene').content.cloneNode(true))
  const panel=document.querySelector('#replay')
  const [pause,skip,repeat,explore]=panel.querySelectorAll('.dock button')
@@ -418,12 +419,14 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  firstFlower.hidden=false
  firstFlower.disabled=true
  const isolationStart=performance.now()
- function isolate(now){
+ async function isolate(now){
   const progress=reduced.matches||!welcome?1:Math.min(1,(now-isolationStart)/1600)
   panel.style.setProperty('--date-glow',1-progress*progress*(3-2*progress))
   field.isolateFirst(progress)
   if(progress<1)isolationFrame=requestAnimationFrame(isolate)
   else{
+   // Não prenda a apresentação se a conexão parar de responder.
+   if(photoReady)await Promise.race([photoReady,new Promise(resolve=>setTimeout(resolve,5000))])
    firstFlower.disabled=false
    firstFlower.classList.add('inviting')
    revealControl(firstFlower)

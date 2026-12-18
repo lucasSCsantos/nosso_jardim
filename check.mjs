@@ -195,6 +195,35 @@ async function discoverFirstFlower(page,clock=false,expectedPhoto,dismiss=false)
  if(clock)await page.clock.fastForward(600)
  await page.locator('dialog').waitFor({state:'hidden'})
 }
+async function checkFirstPhotoDownload(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'})
+ const origin='https://jardim.test'
+ const urls=['/api/memories?photo=first','/api/memories?photo=second']
+ const downloads=[]
+ await page.route(origin+'/**',route=>{
+  const url=new URL(route.request().url())
+  if(url.pathname!=='/api/memories')return route.fulfill({path:'qa/shared'+(url.pathname==='/'?'/index.html':url.pathname)})
+  if(url.searchParams.has('settings'))return route.fulfill({json:{revision:''}})
+  if(url.searchParams.has('photo')){
+   downloads.push(url.searchParams.get('photo'))
+   return route.fulfill({path:'public/192.png',headers:{'cache-control':'private, no-store'}})
+  }
+  return route.fulfill({json:{account:'jardim/',items:[{year:1,i:0,text:'Primeira foto',urls}]}})
+ })
+ try{
+  await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
+  const loaded=page.waitForEvent('requestfinished',request=>request.url()===origin+urls[0])
+  await page.goto(origin+'/?ensaio=1')
+  await page.locator('#beginStory').waitFor()
+  await loaded
+  assert.deepEqual(downloads,['first'])
+  await startYear(page,false,true,'photo')
+  assert.equal(await page.locator('dialog figure img').evaluate(img=>img.complete&&img.naturalWidth),192)
+  assert.deepEqual(downloads,['first'],'A Polaroid deve reutilizar a primeira foto sem baixar as demais')
+  console.log('Primeira foto baixada uma vez antes da apresentação')
+ }finally{await page.close()}
+}
 async function checkFirstMemory(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
  const errors=[]
@@ -789,6 +818,22 @@ async function checkMemoryFormats(browser){
  await page.locator('figure.lit').waitFor()
  assert.equal(await page.locator('.memory-note,blockquote').count(),0,'Só a Polaroid quando não há bilhete')
  await page.screenshot({path:'qa/so-foto.png'})
+ await click('Editar lembrança')
+ await page.locator('textarea').fill('Rascunho mantido')
+ await click('Apagar lembrança')
+ await click('Cancelar')
+ assert.equal(await page.locator('textarea').inputValue(),'Rascunho mantido')
+ await click('Apagar lembrança')
+ await click('Apagar de vez')
+ await page.getByText('Nosso álbum',{exact:true}).waitFor()
+ assert.equal(await page.locator('section [data-memory]').count(),0)
+ await page.reload()
+ await page.locator('#album').click()
+ assert.equal(await page.locator('section [data-memory]').count(),0)
+ assert.equal(await page.evaluate(async()=>{
+  const db=await new Promise(resolve=>indexedDB.open('nosso-jardim').onsuccess=e=>resolve(e.target.result))
+  return new Promise(resolve=>db.transaction('fotos').objectStore('fotos').count().onsuccess=e=>resolve(e.target.result))
+ }),0)
  await page.close()
  console.log('Lembranças só com foto ou só com bilhete OK')
 }
@@ -1101,6 +1146,8 @@ async function checkAdmin(browser){
 fs.mkdirSync('qa',{recursive:true})
 if(process.argv.includes('--shared')){
  await import('./check-memory-save.mjs')
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+ try{await checkFirstPhotoDownload(browser)}finally{await browser.close()}
  await import('./check-shared.mjs')
  process.exit(0)
 }

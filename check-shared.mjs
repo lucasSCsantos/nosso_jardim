@@ -10,6 +10,7 @@ process.env.BLOB_STORE_ID='store_sintetico'
 const files=new Map()
 const storage={
  BlobPreconditionFailedError:class extends Error{},
+ del(paths){for(const path of paths)files.delete(path)},
  get(path,{access}){
   assert.equal(access,'private')
   return files.get(path)
@@ -186,6 +187,24 @@ try{
  await a.waitForFunction(()=>document.querySelector('audio').readyState>0)
  await a.getByRole('button',{name:'Jardins'}).click()
  assert.equal(await a.locator('input[type=color]').inputValue(),'#ab1234')
+ await a.getByRole('button',{name:'Álbum',exact:true}).click()
+ await a.getByText('Bilhete alterado').click()
+ await a.getByText('Apagar lembrança',{exact:true}).click()
+ await a.screenshot({path:'qa/apagar-desktop.png',animations:'disabled'})
+ await a.getByRole('button',{name:'Cancelar',exact:true}).click()
+ await b.goto('https://jardim.test/?album=1')
+ await b.locator('section button:has(img[data-memory])').first().click()
+ await b.getByLabel('Editar lembrança').click()
+ await b.getByText('Apagar lembrança',{exact:true}).click()
+ await b.getByText(/para todos que têm o link/).waitFor()
+ await b.screenshot({path:'qa/apagar-mobile.png',animations:'disabled'})
+ await b.getByRole('button',{name:'Apagar de vez'}).click()
+ await b.getByText('Nosso álbum',{exact:true}).waitFor()
+ assert.equal(await b.locator('section [data-memory]').count(),0)
+ assert.deepEqual(JSON.parse(files.get('jardim/index.json').stream),{})
+ assert.equal([...files.keys()].filter(path=>/^jardim\/[a-f0-9-]{36}$/.test(path)).length,0)
+ await a.reload()
+ await a.getByText('Este jardim ainda não tem lembranças suas.').waitFor()
  await a.goto('https://jardim.test/')
  await a.getByText('Jardim de teste',{exact:true}).waitFor()
  assert.deepEqual(errors,[])

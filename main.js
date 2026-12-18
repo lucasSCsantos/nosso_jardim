@@ -101,7 +101,7 @@ function mountGarden(){
  return field
 }
 if(admin)mountGarden()
-const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'),mountGarden,first(2)+1,installer,sound)
+const visit=admin?{now:Date.now,replay:false}:firstVisit($('#welcome'),mountGarden,first(2)+1,installer,sound)
 const lastDay=year=>Math.min(today(),first(year+1))
 const label=year=>year+'º jardim'
 function availableYear(){
@@ -186,17 +186,37 @@ document.addEventListener('error',async event=>{
  }
 },true)
 const samples=new Map(memories)
-let loading,account=''
+let firstImage
+const firstSource=item=>item?.demo?'/sample.svg':item?.urls?.[0]
+function prepareFirstImage(){
+ const item=memories.get(key(1,0))
+ const src=firstSource(item)
+ if(!src){firstImage=null;return}
+ if(firstImage?.src===src)return firstImage.ready
+ const container=document.createElement('div')
+ container.innerHTML=thumb(item)
+ const image=container.firstElementChild
+ image.fetchPriority='high'
+ const ready=image.decode().catch(()=>{
+  // Em caso de falha, a Polaroid ainda pode tentar carregar a foto normalmente.
+  if(firstImage?.image===image)firstImage=null
+ })
+ firstImage={src,image,ready}
+ return ready
+}
+let loading,account='',albumVersion=0
 function syncPrivate(){
  return loading??=loadPrivate().finally(()=>{loading=null})
 }
 async function loadPrivate(){
+ const version=albumVersion
  let result
  try{
   const response=await fetch('/api/memories',{cache:'no-store'})
   if(!response.ok)throw new Error()
   result=await response.json()
  }catch{result={account:'',items:[]}}
+ if(version!==albumVersion)return
  if(account&&account!==result.account){
   $('dialog').close()
   $('dialog').replaceChildren()
@@ -208,7 +228,7 @@ async function loadPrivate(){
  memories.clear()
  for(const [id,item] of samples)memories.set(id,item)
  for(const item of result.items)memories.set(key(item.year,item.i),item)
- $('#syncError').hidden=!!account
+ if($('#syncError'))$('#syncError').hidden=!!account
 }
 if(hosted)await syncPrivate()
 else{
@@ -226,6 +246,9 @@ await new Promise(resolve=>req.onsuccess=()=>{
  resolve()
 })
 }
+if(!admin)prepareFirstImage()
+const {now:visitTime,replay,waited}=await visit
+if(hosted)$('#syncError').hidden=!!account
 let refreshAdmin
 let opened=Math.min(Number(localStorage.opened)||1,availableYear())
 let year=Math.min(Number(localStorage.gardenYear)||1,opened)
@@ -368,10 +391,15 @@ function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
  const note=item.text?.trim()?'<div class="memory-note"><blockquote></blockquote></div>':''
- const frame=photo?'<figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time></div></figure>':''
+ const prepared=firstMemory&&firstImage&&firstImage.src===firstSource(item)
+ const frame=photo?'<figure><div class="copy">'+(prepared?'':thumb(item))+'<time datetime="'+iso(i)+'">'+date(i)+'</time></div></figure>':''
  const editButton=item.demo||letterOwner?'':'<button class="action edit-memory" aria-label="Editar lembrança" title="Editar lembrança">'+icon('pencil')+'</button>'
  const actions='<div class="photo-actions">'+controls+editButton+'</div>'
  popup(frame+note+actions,true,firstMemory)
+ if(prepared){
+  modal.querySelector('.copy').prepend(firstImage.image)
+  firstImage=null
+ }
  modal.setAttribute('aria-label','Lembrança de '+date(i)+' · '+label(owner)+(item.demo?' · Exemplo com ilustração':''))
  if(firstMemory&&photo)modal.querySelector('time').textContent=storyText('firstCaption',owner,date(i))
  if(note)modal.querySelector('blockquote').textContent=item.text
@@ -407,7 +435,7 @@ function browsePhotos(urls){
  function move(delta){
   position=Math.max(0,Math.min(urls.length-1,position+delta))
   image.classList.remove('unavailable-photo')
-  image.src=urls[position]
+  if(image.getAttribute('src')!==urls[position])image.src=urls[position]
   counter.textContent=(position+1)+' de '+urls.length
   const focused=document.activeElement
   prev.disabled=position===0
@@ -439,6 +467,83 @@ async function photoDay(file){
   // Uma foto sem EXIF legível ainda pode ser guardada.
  }
 }
+const changedMemory='A lembrança mudou ou já foi apagada. Reabra o álbum para conferir.'
+function deleteLocal(item){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('fotos','readwrite')
+  const store=tx.objectStore('fotos')
+  const id=item.legacy?item.i:[item.year,item.i]
+  const request=store.get(id)
+  request.onsuccess=()=>{
+   const saved=request.result
+   if(!saved||saved.revision!==item.revision||saved.text!==item.text||saved.files.length!==item.files.length){
+    reject(new Error(changedMemory))
+    return
+   }
+   store.delete(id)
+  }
+  tx.oncomplete=()=>resolve()
+  tx.onabort=()=>reject(tx.error)
+ })
+}
+async function deleteMemory(item){
+ let cleanupFailed=false
+ if(hosted){
+  const body=new FormData()
+  body.set('action','delete')
+  body.set('year',item.year)
+  body.set('i',item.i)
+  body.set('revision',item.revision)
+  const owner=account
+  const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':owner},body})
+  if(response.status===409)throw new Error(changedMemory)
+  if(!response.ok||account!==owner)throw new Error()
+  const result=await response.json()
+  if(!result.deleted&&!result.cleanupFailed)throw new Error()
+  cleanupFailed=result.cleanupFailed
+  albumVersion++
+ }else{
+  await deleteLocal(item)
+  item.urls.forEach(url=>URL.revokeObjectURL(url))
+ }
+ const id=key(item.year,item.i)
+ if(samples.has(id))memories.set(id,samples.get(id))
+ else memories.delete(id)
+ if(item.year===1&&item.i===0)firstImage=null
+ try{localStorage.removeItem(readKey(item))}catch{}
+ return cleanupFailed
+}
+function confirmDeletion(item){
+ const prompt=document.createElement('dialog')
+ prompt.className='delete-prompt'
+ prompt.setAttribute('aria-labelledby','delete-title')
+ prompt.innerHTML='<h2 id="delete-title">Apagar lembrança?</h2><strong></strong><p></p><small role="alert"></small><div><button autofocus>Cancelar</button><button class="danger">Apagar de vez</button></div>'
+ prompt.querySelector('strong').textContent=date(item.i)+' · '+label(item.year)
+ prompt.querySelector('p').textContent='Essa ação apaga a lembrança inteira, incluindo fotos e bilhete'+(shared?', para todos que têm o link':'')+'. Não é possível desfazer.'
+ const [cancel,confirm]=prompt.querySelectorAll('button')
+ cancel.onclick=()=>prompt.close()
+ prompt.onclose=()=>prompt.remove()
+ prompt.oncancel=e=>{if(cancel.disabled)e.preventDefault()}
+ confirm.onclick=async()=>{
+  confirm.disabled=cancel.disabled=true
+  confirm.textContent='Apagando…'
+  try{
+   const cleanupFailed=await deleteMemory(item)
+   prompt.close()
+   render()
+   if(admin)modal.close()
+   else album()
+   if(cleanupFailed)alert('A lembrança saiu do álbum, mas não foi possível apagar todos os arquivos do armazenamento.')
+  }catch(error){
+   cancel.disabled=false
+   cancel.focus()
+   confirm.hidden=true
+   prompt.querySelector('small').textContent=error?.message===changedMemory?changedMemory:'Não foi possível confirmar a exclusão. Reabra o álbum para conferir.'
+  }
+ }
+ modal.append(prompt)
+ prompt.showModal()
+}
 function edit(i){
  const adding=i===undefined
  i??=current
@@ -448,10 +553,18 @@ function edit(i){
  calendar(input);icons()
  const form=input.form
  const submit=form.querySelector('.action')
+ const original=memory(i)
+ const remove=document.createElement('button')
+ remove.type='button'
+ remove.className='link delete-memory'
+ remove.textContent='Apagar lembrança'
+ remove.onclick=()=>confirmDeletion(original)
+ if(!adding&&original&&!original.demo)form.append(remove)
  let revision,baseText,manual=false,dirty=false
  note.oninput=()=>{dirty=true}
  function sync(){
   const m=memory(index(input.value))
+  remove.hidden=m!==original
   revision=m?.revision||''
   baseText=m&&!m.demo?m.text:''
   if(!dirty)note.value=baseText
@@ -503,7 +616,7 @@ function edit(i){
  submit.disabled=true
  files.disabled=true
  function saved(item){
-  if(hosted)memories.set(key(owner,j),item)
+  if(hosted){albumVersion++;memories.set(key(owner,j),item)}
   else add(item)
   const preview=year===owner&&modal.open&&form.isConnected
   if(preview)current=Math.max(current,j)
@@ -570,7 +683,7 @@ function edit(i){
   const hadNote=old?.hadNote??Boolean(old?.text?.trim())
   const hasNote=Boolean(text.trim())
   const fresh=photos.length>0||(!hadNote&&hasNote)
-  item={year:owner,i:j,text,files:[...(old?.files||[]),...photos],
+  item={year:owner,i:j,text,revision:crypto.randomUUID(),files:[...(old?.files||[]),...photos],
    hadNote:hadNote||hasNote,updates:(old?.updates||0)+Number(fresh)}
   if(old?.legacy)store.delete(j)
   store.put(item,[owner,j])
@@ -662,7 +775,7 @@ $('#menu').onclick=()=>{
    modal.close()
    paint($('#sky'))
    skyYear=1
-   playYear(field,first(2)+1,date,render,openLetter,openFirstPhoto)
+   playYear(field,first(2)+1,date,render,openLetter,openFirstPhoto,prepareFirstImage())
   }
   modal.append(replayButton)
  }
@@ -768,7 +881,10 @@ if(hosted)window.addEventListener('focus',async()=>{
  await syncPrivate()
  if(!modal.open&&!$('#replay'))render()
 })
-if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter,openFirstPhoto))
+if(hosted&&(waited||!account))await syncPrivate()
+if(replay){
+ await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter,openFirstPhoto,prepareFirstImage()))
+}
 if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)

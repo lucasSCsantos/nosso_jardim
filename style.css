@@ -299,6 +299,15 @@ dialog.print.first-memory{
 .action{background:#446147;color:white;padding:0 23px;margin:12px auto}
 .action:hover{background:#334e37}
 .link{margin:auto}
+.delete-memory{color:#96374a;padding:0 16px}
+.delete-memory:hover{background:#f8e8e4}
+.delete-prompt h2{margin:0 0 12px}
+.delete-prompt p{margin:16px auto;line-height:1.5;max-width:34ch}
+.delete-prompt small{color:#96374a}
+.delete-prompt>div{display:flex;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap}
+.delete-prompt button{padding:0 18px;background:#f4eddb}
+.delete-prompt .danger{background:#96374a;color:white}
+.delete-prompt .danger:hover{background:#762839}
 dialog nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:14px}
 dialog nav button{padding:0 14px;background:#f4eddb}
 dialog nav [aria-pressed=true]{background:#446147;color:white}

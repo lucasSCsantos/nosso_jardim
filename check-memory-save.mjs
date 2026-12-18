@@ -58,4 +58,21 @@ assert.equal((await save(0,'antiga','Bilhete de teste '.repeat(26))).status,200)
 assert.equal(read()['1:0'].text,'Outro dia')
 assert.equal(read()['1:0'].urls.length,2)
 assert.equal(files.size,11)
+async function remove(i,revision,year=1){
+ const body=new FormData()
+ for(const [key,value] of Object.entries({action:'delete',year,i,revision}))body.set(key,value)
+ return api.fetch(new Request(origin+'/api/memories',{method:'POST',headers:{origin,'X-Jardim':'jardim/'},body}))
+}
+const first=read()['1:0']
+assert.equal((await remove(0,'antiga')).status,409)
+assert.equal((await remove(0,first.revision,2)).status,400)
+concurrentWrite=items=>{items['1:0'].revision='outra'}
+assert.equal((await remove(0,first.revision)).status,409)
+assert.equal(files.size,11)
+assert.equal((await remove(0,'outra')).status,200)
+assert.equal(read()['1:0'],undefined)
+assert.equal(files.size,9)
+assert.equal((await remove(0,'outra')).status,409)
+assert.equal((await save(0)).status,200)
+assert.equal(read()['1:0'].urls.length,1)
 console.log('Salvamentos seguidos, fotos anexadas e conflitos de edição verificados')

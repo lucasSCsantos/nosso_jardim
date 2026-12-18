@@ -13,11 +13,26 @@ export async function memories(request,bucket,prefix,photoPath='/api/photo/',not
  const form=await request.formData()
  const year=Number(form.get('year')),i=Number(form.get('i'))
  const first=n=>(Date.UTC(2024+n,11,19)-Date.UTC(2025,11,19))/86400000
+ if(!form.get('year')||!form.get('i')||!Number.isInteger(year)||year<1||year>999||
+    !Number.isInteger(i)||i<first(year)||i>first(year+1))return reply(null,400)
+ const id=year+':'+i
+ if(form.get('action')==='delete'){
+  const old=items[id]
+  if(!old?.revision||old.revision!==form.get('revision'))return reply(null,409)
+  delete items[id]
+  // Só remova os arquivos depois de confirmar a alteração do índice.
+  const saved=await bucket.put(index,JSON.stringify(items),{onlyIf:{etagMatches:record.etag}})
+  if(!saved)return reply(null,409)
+  const paths=old.urls.filter(url=>url.startsWith(photoPath)).map(url=>url.slice(photoPath.length))
+   .filter(name=>/^[a-f0-9-]{36}$/.test(name)).map(name=>prefix+name)
+  try{
+   for(let n=0;n<paths.length;n+=100)await bucket.delete(paths.slice(n,n+100))
+  }catch{return reply({cleanupFailed:true})}
+  return reply({deleted:true})
+ }
  const draft=form.get('text'),base=form.get('baseText')
  const files=form.getAll('photos')
- if(!Number.isInteger(year)||year<1||year>999||!Number.isInteger(i)||i<first(year)||i>first(year+1)||
-    typeof draft!=='string'||draft.length>12000||files.some(f=>!/^image\/(png|jpeg|webp|gif|avif)$/.test(f.type)))return reply(null,400)
- const id=year+':'+i
+ if(typeof draft!=='string'||draft.length>12000||files.some(f=>!/^image\/(png|jpeg|webp|gif|avif)$/.test(f.type)))return reply(null,400)
  const revision=crypto.randomUUID()
  const uploaded=[]
  const photos=[]

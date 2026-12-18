@@ -1,7 +1,7 @@
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff'}
 const reply=(data,status=200)=>Response.json(data,{status,headers})
 
-async function memories(request,bucket,prefix){
+export async function memories(request,bucket,prefix,photoPath='/api/photo/'){
  const index=prefix+'index.json'
  const record=await bucket.get(index)
  const items=record?await record.json():{}
@@ -28,7 +28,7 @@ async function memories(request,bucket,prefix){
    const name=crypto.randomUUID()
    await bucket.put(prefix+name,await file.arrayBuffer(),{httpMetadata:{contentType:file.type}})
    uploaded.push(prefix+name)
-   urls.push('/api/photo/'+name)
+   urls.push(photoPath+name)
   }
   const fresh=files.length>0||(!old?.hadNote&&!!text.trim())
   const item={year,i,text,urls,revision,hadNote:!!(old?.hadNote||text.trim()),updates:(old?.updates||0)+Number(fresh)}

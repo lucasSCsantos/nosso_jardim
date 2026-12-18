@@ -19,8 +19,15 @@ async function rehearsalAction(page,name){
  await page.getByText('Ensaio',{exact:true}).click()
  await page.getByRole('button',{name,exact:true}).click()
 }
-async function enterNextGarden(page,clock=false){
- await page.locator('.crossing .skip').click()
+async function enterNextGarden(page,clock=false,first=false){
+ if(first){
+  for(let i=0;i<3;i++){
+   if(clock)await page.clock.fastForward(5000)
+   await page.locator('.crossing .touch-hint').waitFor({timeout:10000})
+   assert.equal(await page.locator('.crossing .skip').isVisible(),false)
+   await page.locator('.crossing .touch-hint').click()
+  }
+ }else await page.locator('.crossing .skip').click()
  const welcome=page.getByRole('dialog',{name:/Boas-vindas ao/})
  await welcome.waitFor()
  await welcome.getByText('Todos os dias, uma nova flor vai nascer aqui.',{exact:true}).waitFor()
@@ -35,14 +42,25 @@ async function enterNextGarden(page,clock=false){
  if(clock)await page.clock.fastForward(2500)
  await welcome.waitFor({state:'detached'})
 }
+async function checkHandwriting(page,selector,family='Minhaletra',weight='400'){
+ const result=await page.locator(selector).evaluateAll(async (nodes,{family,weight})=>{
+  const loaded=await document.fonts.load(weight+' 26px '+family,'Meu amor, coração, você, manhã, 2026')
+  return loaded.length>0&&nodes.length>0&&nodes.every(node=>{
+   const style=getComputedStyle(node)
+   return style.fontFamily.startsWith(family)&&style.fontWeight===weight&&node.scrollWidth<=node.clientWidth+1
+  })
+ },{family,weight})
+ assert.ok(result,family+' carregada e sem corte horizontal em '+selector)
+}
 async function checkPresentationLayout(browser){
  const problems=[]
- for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
+ for(const viewport of [{width:360,height:686},{width:390,height:844},{width:1280,height:800}]){
   const page=await browser.newPage({viewport})
   await page.clock.install({time:new Date('2026-12-19T21:00:00Z')})
   await page.clock.pauseAt(new Date('2026-12-19T21:01:00Z'))
   await page.goto('http://localhost:4173/?ensaio=1')
-  await page.locator('#welcome button').waitFor()
+  await page.getByRole('button',{name:'Clique para começar'}).click()
+  await page.locator('#welcome.opening button').waitFor()
   await page.evaluate(()=>{
    window.presentationFlashes=0
    window.presentationObserver=new MutationObserver(()=>{
@@ -135,6 +153,11 @@ async function checkPresentationLayout(browser){
   const dialogBefore=await page.locator('dialog.print').boundingBox()
   await page.clock.fastForward(1900)
   const photoAfter=await page.locator('dialog figure').boundingBox()
+  const action=await page.locator('.story-next').boundingBox()
+  assert.ok(action.y+action.height<=dialogBefore.y+dialogBefore.height,'Continuação inteira dentro da lembrança')
+  assert.ok(Math.abs(photoAfter.x+photoAfter.width/2-viewport.width/2)<2,'Polaroid centralizada')
+  await checkHandwriting(page,'dialog time','Caveat','600')
+  await checkHandwriting(page,'.memory-note blockquote')
   if(Math.abs(photoBefore.y-photoAfter.y)>.5)problems.push(viewport.width+'px: Polaroid se moveu ao mostrar a continuação')
   if(dialogBefore.y+dialogBefore.height>viewport.height-16)problems.push(viewport.width+'px: Polaroid encostada na borda inferior')
   await page.screenshot({path:'qa/primeira-polaroid-'+viewport.width+'.png',animations:'disabled'})
@@ -161,15 +184,16 @@ async function discoverFirstFlower(page,clock=false,expectedPhoto,dismiss=false)
  const next=page.getByRole('button',{name:'Continuar nossa história',exact:true})
  assert.equal(await next.isVisible(),false)
  if(clock)await page.clock.fastForward(2500)
- if(dismiss)await page.keyboard.press('Escape')
- else await next.click()
+ assert.equal(await page.locator('dialog .close,dialog .flip').count(),0)
+ if(dismiss){
+  await page.keyboard.press('Escape')
+  await page.mouse.click(2,2)
+  if(clock)await page.clock.fastForward(600)
+  assert.ok(await next.isVisible(),'Só a continuação pode fechar a primeira lembrança')
+ }
+ await next.click()
  if(clock)await page.clock.fastForward(600)
  await page.locator('dialog').waitFor({state:'hidden'})
- if(dismiss){
-  await page.setViewportSize({width:420,height:850})
-  assert.equal(await page.locator('#firstFlower').count(),0,'Fechar a foto não repete o convite após resize')
-  await page.locator('#continueStory').click()
- }
 }
 async function checkFirstMemory(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
@@ -181,7 +205,7 @@ async function checkFirstMemory(browser){
  await page.goto('http://localhost:4173/?ensaio=1')
  await startYear(page,false,true,'sample',true)
  await page.clock.fastForward(3600)
- await page.getByRole('button',{name:'Explorar jardim',exact:true}).click()
+ await finishFirstVisit(page,true)
  await page.locator('#album').click()
  await page.getByRole('button',{name:'Adicionar lembrança',exact:true}).click()
  await pickDay(page,'2025-12-19')
@@ -194,7 +218,7 @@ async function checkFirstMemory(browser){
  await startYear(page,false,true,'photo')
  assert.equal(await page.locator('dialog blockquote').innerText(),'Primeiro dia de teste')
  await page.clock.fastForward(3600)
- await page.getByRole('button',{name:'Explorar jardim',exact:true}).click()
+ await finishFirstVisit(page,true)
  await page.locator('#album').click()
  await page.getByRole('button',{name:'Adicionar lembrança',exact:true}).click()
  await pickDay(page,'2026-12-19')
@@ -222,7 +246,8 @@ async function checkFirstMemory(browser){
  console.log('primeira lembrança e exemplo oculto OK')
 }
 async function startYear(page,tapBackground=false,clock=false,expectedPhoto,dismiss=false){
- const next=page.locator('#welcome button')
+ await page.locator('#beginStory').click()
+ const next=page.locator('#welcome.opening button')
  const messages=new Set()
  for(let i=0;i<4;i++){
   await next.waitFor()
@@ -247,10 +272,22 @@ async function startYear(page,tapBackground=false,clock=false,expectedPhoto,dism
  assert.match([...messages].at(-1),/Vamos ver do início/)
  await discoverFirstFlower(page,clock,expectedPhoto,dismiss)
 }
+async function finishFirstVisit(page,clock=false){
+ const button=name=>page.getByRole('button',{name,exact:true})
+ await button('Abrir a flor de aniversário').waitFor({timeout:32000})
+ assert.equal(await page.locator('#replay .dock').isVisible(),false)
+ await button('Abrir a flor de aniversário').click()
+ await button('Continuar').click()
+ await enterNextGarden(page,clock,true)
+ if(clock)await page.clock.runFor(60)
+ await page.locator('#summary').waitFor()
+ assert.equal(await page.locator('#summary').innerText(),'1 flor • 2º jardim')
+ await page.locator('#gardens').click()
+ await button('1º jardim').click()
+}
 async function enterGarden(page,tapBackground=false){
  await startYear(page,tapBackground)
- await page.getByRole('button',{name:'Explorar jardim'}).click({timeout:32000})
- await page.locator('#summary').waitFor()
+ await finishFirstVisit(page)
 }
 async function checkReplay(browser){
  const page=await browser.newPage({viewport:{width:390,height:844}})
@@ -273,8 +310,7 @@ async function checkReplay(browser){
  assert.equal(await button('Repetir').isVisible(),false)
  assert.equal(await button('Explorar jardim').isVisible(),false)
  await page.clock.fastForward(500)
- await button('Repetir').waitFor()
- assert.ok(await button('Explorar jardim').isVisible())
+ assert.equal(await page.locator('#replay .dock').isVisible(),false)
  assert.equal(await hint.isVisible(),false)
  await page.clock.fastForward(2400)
  await hint.waitFor()
@@ -293,7 +329,12 @@ async function checkReplay(browser){
  await hint.click()
  await page.getByRole('heading',{name:'Meu amor,'}).waitFor()
  await button('Fechar').click()
- await button('Repetir').click()
+ await page.clock.fastForward(20000)
+ assert.equal(await page.locator('#replay .dock').isVisible(),false,'Fechar a carta não libera os atalhos')
+ await finishFirstVisit(page,true)
+ await page.locator('#menu').click()
+ await button('Ver do início').click()
+ await discoverFirstFlower(page,true,'sample')
  await button('Pausar').waitFor()
  assert.ok(await button('Pular').isVisible())
  await page.locator('#replay time').waitFor()
@@ -330,6 +371,13 @@ async function checkReplay(browser){
  await page.getByRole('heading',{name:'Meu amor,'}).waitFor()
  assert.equal(await button('Ver fotos').count(),0)
  await page.screenshot({path:'qa/carta-mobile.png',animations:'disabled'})
+ await checkHandwriting(page,'.letter h2,.letter p')
+ const aligned=await page.locator('.letter-paper').evaluate(paper=>{
+  const [first,second]=paper.querySelectorAll('p')
+  const spacing=parseFloat(getComputedStyle(first).lineHeight)
+  return Math.abs(second.offsetTop-first.offsetTop-first.offsetHeight-spacing)<2
+ })
+ assert.ok(aligned,'A pausa entre os parágrafos corresponde a uma pauta')
  const paperBox=await page.locator('.letter-sheet').boundingBox()
  assert.ok(paperBox.width>340&&paperBox.height>340,'A carta ocupa a folha inteira')
  assert.ok(await page.locator('.letter .pressed').isVisible())
@@ -363,11 +411,11 @@ async function checkReplay(browser){
  await page.reload()
  await startYear(page,false,true,'sample')
  await page.clock.fastForward(3600)
- await button('Explorar jardim').waitFor()
+ assert.equal(await button('Explorar jardim').isVisible(),false)
  assert.ok(end.equals(await scene()),'Movimento reduzido mostra o pôr do sol diretamente')
  await page.setViewportSize({width:1280,height:800})
  await page.screenshot({path:'qa/por-do-sol.png'})
- await button('Explorar jardim').click()
+ await finishFirstVisit(page,true)
  await page.clock.fastForward(100)
  await page.setViewportSize({width:390,height:844})
  await page.locator('#plus').click()
@@ -449,20 +497,101 @@ async function checkScreen(browser){
  await page.close()
  console.log('Tela ativa no celular OK')
 }
+async function checkLaunch(browser){
+ const page=await browser.newPage({viewport:{width:360,height:686},hasTouch:true})
+ page.setDefaultTimeout(7000)
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.addInitScript(()=>{
+  window.notes=[]
+  window.samples=0
+  const source=AudioContext.prototype.createBufferSource
+  AudioContext.prototype.createBufferSource=function(){
+   window.samples++
+   return source.call(this)
+  }
+  const oscillator=AudioContext.prototype.createOscillator
+  AudioContext.prototype.createOscillator=function(){
+   window.audioTest=this
+   const osc=oscillator.call(this)
+   window.notes.push(osc)
+   return osc
+  }
+  if(location.search.includes('standalone'))Object.defineProperty(navigator,'standalone',{value:true})
+ })
+ await page.clock.install({time:new Date('2026-12-19T20:59:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-19T20:59:30Z'))
+ await page.goto('http://localhost:4173/')
+ await page.locator('#countdown').waitFor()
+ await page.screenshot({path:'qa/espera-instalacao.png'})
+ await page.getByRole('button',{name:'Como instalar'}).tap()
+ await page.locator('#installHelp').waitFor()
+ await page.clock.fastForward(31000)
+ await page.locator('#beginStory').waitFor()
+ await page.evaluate(()=>{
+  const invitation=new Event('beforeinstallprompt',{cancelable:true})
+  invitation.prompt=async()=>{window.asked=true}
+  invitation.userChoice=Promise.resolve({outcome:'accepted'})
+  window.dispatchEvent(invitation)
+ })
+ await page.getByRole('button',{name:'Instalar o jardim'}).tap()
+ assert.equal(await page.evaluate(()=>window.asked),true)
+ await page.getByText(/Abra o jardim pelo ícone/).waitFor()
+ await page.reload()
+ await page.locator('#beginStory').waitFor()
+ assert.equal(await page.getByText(/Aumente o volume/).count(),0)
+ await page.screenshot({path:'qa/inicio-instalacao.png'})
+ await page.goto('http://localhost:4173/?ensaio=1&standalone')
+ await page.locator('#beginStory').waitFor()
+ assert.equal(await page.locator('#installation').isVisible(),false)
+ assert.equal(await page.evaluate(()=>window.notes.length),0)
+ await page.locator('#beginStory').tap()
+ await page.waitForFunction(()=>window.audioTest?.state==='running')
+ await page.locator('#welcome strong').waitFor()
+ assert.ok(await page.evaluate(()=>window.notes.length>0))
+ assert.equal(await page.locator('#sound').getAttribute('aria-label'),'Pausar música')
+ await page.clock.fastForward(9000)
+ await page.locator('#welcome button').tap()
+ assert.equal(await page.evaluate(()=>window.samples),0,'O toque não reproduz efeitos')
+ const notes=await page.evaluate(()=>window.notes.map(node=>node.frequency.value))
+ assert.deepEqual(notes.slice(0,4).map(hz=>Math.round(12*Math.log2(hz/220))),[0,7,12,16])
+ await page.evaluate(()=>document.querySelector('#sound').click())
+ await page.waitForFunction(()=>window.audioTest.state==='suspended')
+ await page.evaluate(()=>document.querySelector('#sound').click())
+ await page.waitForFunction(()=>window.audioTest.state==='running')
+ assert.deepEqual(errors,[])
+ await page.close()
+ console.log('Instalação e som OK')
+}
 async function checkVisit(browser){
  const page=await browser.newPage({timezoneId:'Asia/Tokyo',hasTouch:true})
  page.setDefaultTimeout(5000)
- await page.clock.setFixedTime(new Date('2026-12-19T20:59:00Z'))
+ await page.clock.setFixedTime(new Date('2026-12-18T19:56:56Z'))
  await page.goto('http://localhost:4173/?v=1')
  await page.reload()
  await page.keyboard.press('3')
  await page.getByText('19 de dezembro de 2026 · 18h', {exact:true}).waitFor()
- assert.equal(await page.getByRole('button').count(),0)
+ assert.equal(await page.locator('#beginStory').isVisible(),false)
+ await page.getByRole('button',{name:'Como instalar'}).click()
+ await page.locator('#installHelp').waitFor()
+ await page.getByRole('button',{name:'Como instalar'}).click()
+ const digits=page.locator('#countdown b')
+ assert.deepEqual(await digits.allTextContents(),['01','01','03','04'])
  await page.screenshot({path:'qa/espera-desktop.png'})
+ await page.setViewportSize({width:360,height:686})
+ await page.screenshot({path:'qa/espera-mobile.png'})
+ await page.clock.setFixedTime(new Date('2026-12-19T20:59:59Z'))
+ await digits.last().filter({hasText:'01'}).waitFor()
+ assert.deepEqual(await digits.allTextContents(),['00','00','00','01'])
  await page.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
- await page.getByRole('button',{name:/Toque para continuar/}).waitFor()
+ await page.getByRole('button',{name:'Clique para começar'}).waitFor()
  await page.setViewportSize({width:390,height:844})
- await page.screenshot({path:'qa/introducao-mobile.png'})
+ assert.equal(await page.locator('#countdown').isVisible(),false)
+ assert.equal(await page.locator('#garden').count(),0)
+ assert.equal(await page.locator('#volumeHint').count(),0)
+ await page.screenshot({path:'qa/inicio-mobile.png'})
+ await page.reload()
+ await page.getByRole('button',{name:'Clique para começar'}).waitFor()
  await enterGarden(page,true)
  await page.reload()
  await page.locator('#summary').waitFor()
@@ -471,7 +600,7 @@ async function checkVisit(browser){
  await enterGarden(page)
  assert.match(await page.locator('#summary').innerText(),/^366 flores/)
  await rehearsalAction(page,'Reiniciar primeira visita')
- await page.getByRole('button',{name:/Toque para continuar/}).waitFor()
+ await page.getByRole('button',{name:'Clique para começar'}).waitFor()
  await rehearsalAction(page,'Sair do ensaio')
  await page.getByText('Horário de São Paulo').waitFor()
  await page.clock.setFixedTime(new Date('2026-12-19T21:00:00Z'))
@@ -483,6 +612,28 @@ async function checkVisit(browser){
 }
 async function checkPrintFits(page){
  const dialog=page.locator('dialog')
+ const sizes=await dialog.evaluate(el=>{
+  const paper=el.querySelector('figure'),photo=paper.querySelector('img')
+  const note=el.querySelector('blockquote'),caption=note
+  const original=note.textContent
+  const measure=()=>[paper.clientWidth,paper.clientHeight,photo.clientWidth,photo.clientHeight]
+  const actual=measure()
+  note.textContent=''
+  const empty=measure()
+  note.textContent='Um dia no jardim. '.repeat(100)
+  const long=measure()
+  const below=caption.getBoundingClientRect().top>paper.querySelector('img').getBoundingClientRect().bottom
+  caption.scrollTop=caption.scrollHeight
+  const readable=caption.scrollTop>0&&caption.scrollTop+caption.clientHeight>=caption.scrollHeight-1
+  note.textContent=original
+  caption.scrollTop=0
+  return {actual,empty,long,below,readable}
+ })
+ assert.deepEqual(sizes.actual,sizes.empty)
+ assert.deepEqual(sizes.actual,sizes.long)
+ const [w,h,pw,ph]=sizes.actual
+ assert.ok(Math.abs(w-h*88/107)<1&&pw===ph&&Math.abs(pw-w*79/88)<1,'Moldura padrão com foto quadrada')
+ assert.ok(sizes.below&&sizes.readable,'O bilhete longo rola abaixo do papel')
  const fits=await dialog.evaluate(el=>{
   const rect=el.getBoundingClientRect()
   const controls=[...el.querySelectorAll('button,figure,time')]
@@ -616,6 +767,29 @@ function photoWidths(page){
   await img.decode()
   return img.naturalWidth
  })))
+}
+async function checkMemoryFormats(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ page.setDefaultTimeout(8000)
+ await page.clock.setFixedTime(new Date('2026-12-16T15:00:00Z'))
+ await page.goto('http://localhost:4173/?ensaio=preparar')
+ const click=name=>page.getByRole('button',{name,exact:true}).click()
+ await page.locator('#album').click()
+ await click('Adicionar lembrança')
+ await page.locator('textarea').fill('Lembra desse sorriso?\nQue tarde bonita!')
+ await click('Guardar no jardim')
+ await page.locator('.memory-note').waitFor()
+ assert.equal(await page.locator('dialog figure,dialog img,dialog time').count(),0)
+ await page.screenshot({path:'qa/so-bilhete.png'})
+ await click('Editar lembrança')
+ await page.locator('textarea').fill('')
+ await page.locator('input[type=file]').setInputFiles('public/512.png')
+ await click('Guardar no jardim')
+ await page.locator('figure.lit').waitFor()
+ assert.equal(await page.locator('.memory-note,blockquote').count(),0,'Só a Polaroid quando não há bilhete')
+ await page.screenshot({path:'qa/so-foto.png'})
+ await page.close()
+ console.log('Lembranças só com foto ou só com bilhete OK')
 }
 async function checkNews(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
@@ -835,6 +1009,17 @@ async function checkAdmin(browser){
  assert.ok(await options.getByRole('radio',{name:'Encontro'}).isChecked())
  await page.screenshot({path:'qa/admin-apresentacao.png',fullPage:true})
  await page.getByLabel('Frase 1').fill('Nosso teste de abertura')
+ await page.getByText('Estreia e início',{exact:true}).click()
+ await page.getByLabel('Botão para começar').fill('Começar o teste')
+ await page.getByText('Primeira flor e passagem dos dias',{exact:true}).click()
+ await page.getByLabel('Bilhete da apresentação').fill('Bilhete só do ensaio')
+ await page.getByText('Carta da flor dourada',{exact:true}).click()
+ await page.getByLabel('Saudação').fill('Meu teste,')
+ await page.getByLabel('Texto da carta').fill('Linha <em>literal</em>\nOutra linha\n\nSegundo parágrafo.')
+ await page.getByText('Passagem para o segundo jardim',{exact:true}).click()
+ await page.getByLabel('Despedida do primeiro jardim').fill('Fim do teste')
+ await page.getByLabel('Flor de cada dia').fill('Cada dia de teste')
+ await page.getByLabel('Botão para entrar no jardim').fill('Abrir {jardim}')
  await save()
  await click('Jardins')
  await page.locator('input[type=color]').fill('#bb3478')
@@ -848,8 +1033,44 @@ async function checkAdmin(browser){
  await page.locator('#editor input').setInputFiles({name:'teste.wav',mimeType:'audio/wav',buffer:wav})
  await page.waitForFunction(()=>document.querySelector('audio').readyState>0)
  await save()
+ await page.clock.install({time:new Date('2026-12-17T12:00:00Z')})
+ await page.clock.pauseAt(new Date('2026-12-17T12:01:00Z'))
  await page.goto(home+'?ensaio=1')
+ await page.evaluate(()=>{
+  window.playedMusic=false
+  document.addEventListener('play',()=>{window.playedMusic=true},true)
+  const play=HTMLMediaElement.prototype.play
+  HTMLMediaElement.prototype.play=function(){
+   if(this.loop&&this.src.startsWith('blob:'))window.playedMusic=true
+   return play.call(this)
+  }
+ })
+ await click('Começar o teste')
+ assert.ok(await page.evaluate(()=>window.playedMusic),'O primeiro toque inicia a faixa salva no admin')
  await page.locator('#welcome strong').filter({hasText:'Nosso teste de abertura'}).waitFor()
+ for(let i=0;i<4;i++){
+  await page.clock.fastForward(9000)
+  await page.locator('#welcome button').click()
+  await page.clock.fastForward(300)
+ }
+ await page.locator('#firstFlower').click()
+ await page.getByText('Bilhete só do ensaio').waitFor()
+ await page.clock.fastForward(2600)
+ await click('Continuar nossa história')
+ await page.clock.fastForward(700)
+ await click('Abrir a flor de aniversário')
+ await page.getByText('Meu teste,').waitFor()
+ assert.deepEqual(await page.locator('.letter p').allTextContents(),['Linha <em>literal</em>\nOutra linha','Segundo parágrafo.'])
+ await click('Continuar')
+ await page.locator('.crossing strong').waitFor()
+ for(let i=0;i<5;i++){
+  if(i===0)assert.equal(await page.locator('.crossing strong').innerText(),'Fim do teste')
+  if(i===3)assert.equal(await page.locator('.crossing strong').innerText(),'Cada dia de teste')
+  await page.clock.fastForward(12000)
+  if(i<4)await page.locator('.crossing .touch-hint').click()
+ }
+ await page.getByRole('button',{name:'Abrir 2º jardim'}).waitFor()
+ await page.clock.resume()
  await page.goto(home+'?ensaio=preparar')
  await click('Tocar música')
  await click('Pausar música')
@@ -858,6 +1079,11 @@ async function checkAdmin(browser){
  await page.locator('section button').filter({hasText:'19 de dezembro de 2025'}).click()
  assert.equal(await page.locator('blockquote').textContent(),'Bilhete revisado')
  await page.goto(home+'admin')
+ await click('Apresentação')
+ assert.equal(await page.getByLabel('Saudação').inputValue(),'Meu teste,')
+ await click('Restaurar textos originais')
+ await save()
+ assert.equal(await page.getByLabel('Saudação').inputValue(),'Meu amor,')
  await click('Jardins')
  assert.equal(await page.locator('input[type=color]').inputValue(),'#bb3478')
  await click('Música')
@@ -872,6 +1098,10 @@ async function checkAdmin(browser){
  console.log('Admin local OK')
 }
 fs.mkdirSync('qa',{recursive:true})
+if(process.argv.includes('--shared')){
+ await import('./check-shared.mjs')
+ process.exit(0)
+}
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
 const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
@@ -880,16 +1110,19 @@ const years=process.argv.includes('--years')
 const admin=process.argv.includes('--admin')
 const screen=process.argv.includes('--screen')
 const photoDate=process.argv.includes('--photo-date')
-const full=!process.argv.includes('--hud')&&!admin&&!news&&!replay&&!presentation&&!years&&!screen&&!photoDate
+const visit=process.argv.includes('--visit')
+const launch=process.argv.includes('--launch')
+const full=!launch&&!visit&&!process.argv.includes('--hud')&&!admin&&!news&&!replay&&!presentation&&!years&&!screen&&!photoDate
 if(full||photoDate){await checkPhotoFiles(b);await checkPhotoDate(b)}
 if(full||screen)await checkScreen(b)
 if(full||admin)await checkAdmin(b)
 if(full||years)await checkAnnualGardens(b)
 if(full||presentation)await checkPresentationLayout(b)
-if(full||news)await checkNews(b)
+if(full||news){await checkMemoryFormats(b);await checkNews(b)}
 if(full||replay){await checkReplay(b);await checkFirstMemory(b)}
+if(full||launch)await checkLaunch(b)
+if(full||visit)await checkVisit(b)
 if(full||process.argv.includes('--hud')){
-if(full)await checkVisit(b)
 await checkGrowth(b)
 const p=await b.newPage()
 await p.clock.setFixedTime(new Date('2026-12-16T15:00:00Z'))
@@ -914,27 +1147,34 @@ assert.equal(await p.getByText('Usar minhas fotos').count(),0)
 const print=p.locator('dialog figure')
 await print.locator('canvas').waitFor()
 await p.mouse.move(1,1)
+await p.waitForFunction(()=>document.querySelector('dialog').style.getPropertyValue('--reveal')==='1')
 await p.waitForTimeout(650)
 const still=await print.screenshot()
 await checkPrintFits(p)
 await print.hover({position:{x:42,y:60}})
 await p.waitForTimeout(550)
-assert.ok(!still.equals(await print.screenshot()),'A Polaroid se inclina com o ponteiro')
+assert.ok(!sameScene(still,await print.screenshot()),'A Polaroid se inclina com o ponteiro')
 await p.screenshot({path:'qa/tilt-mobile.png'})
 await p.mouse.move(1,1)
-await p.waitForTimeout(700)
-assert.ok(still.equals(await print.screenshot()),'A Polaroid retorna ao repouso')
-await p.getByRole('button',{name:'Ver verso da foto'}).click()
+await p.waitForFunction(()=>document.querySelector('.copy').style.transform.includes('rotateX(0rad) rotateY(0rad)'))
+assert.ok(sameScene(still,await print.screenshot()),'A Polaroid retorna ao repouso')
+await print.click({position:{x:12,y:80}})
 await print.locator('.copy').waitFor({state:'hidden'})
+assert.ok(await p.locator('.memory-note blockquote').isVisible(),'O bilhete continua visível no verso')
 await p.waitForTimeout(450)
-assert.ok(!still.equals(await print.screenshot()),'O verso tem acabamento próprio')
+assert.ok(!sameScene(still,await print.screenshot()),'O verso tem acabamento próprio')
 await p.screenshot({path:'qa/polaroid-verso.png'})
-await p.getByRole('button',{name:'Ver frente da foto'}).press('Enter')
+const card=await print.boundingBox()
+await p.mouse.move(card.x+card.width*.7,card.y+90)
+await p.mouse.down()
+await p.mouse.move(card.x+card.width*.3,card.y+90)
+await p.mouse.up()
 await print.locator('.copy').waitFor()
 await p.waitForTimeout(450)
-// O contorno de foco do botão cobre o canto superior esquerdo da foto.
-await p.locator('.flip').blur()
-assert.ok(still.equals(await print.screenshot()),'A virada preserva a foto e o bilhete')
+await print.blur()
+await p.mouse.move(1,1)
+await p.waitForFunction(()=>document.querySelector('.copy').style.transform.endsWith('scale(1)'))
+assert.ok(sameScene(still,await print.screenshot()),'A virada preserva a foto e o bilhete')
 await p.locator('.close').click()
 await p.waitForFunction(()=>{
  const dialog=document.querySelector('dialog')
@@ -967,12 +1207,14 @@ await p.locator('textarea').fill('Somente bilhete')
 await p.locator('.action').click()
 await p.locator('blockquote').waitFor()
 await p.locator('.close').click()
+await p.locator('dialog').waitFor({state:'hidden'})
 assert.equal(await p.locator('#pins button').count(),0)
 await p.mouse.click(286,595)
 assert.equal(await p.locator('dialog:visible').count(),0)
 await p.locator('#album').click()
 await p.locator('section button').click()
 assert.equal(await p.locator('blockquote').textContent(),'Somente bilhete')
+assert.equal(await p.locator('dialog figure,dialog img,dialog time').count(),0)
 await p.locator('.action').click()
 await p.locator('input[type=file]').setInputFiles(['public/192.png','public/512.png'])
 await p.locator('textarea').fill('Teste de lembrança')
@@ -1100,7 +1342,7 @@ assert.equal(await p.locator('blockquote').innerText(),'Encerramento')
 assert.deepEqual(await photoWidths(p),[512])
 await p.locator('.close').click()
 await p.getByRole('button',{name:'Continuar'}).click()
-await enterNextGarden(p)
+await enterNextGarden(p,false,true)
 assert.equal(await p.locator('#summary').innerText(),'1 flor • 2º jardim')
 await rehearsalAction(p,'Sair do ensaio')
 await enterGarden(p)

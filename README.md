@@ -2,17 +2,29 @@
 
 Protótipo de um presente de primeiro aniversário de namoro, feito com Three.js, Vite e IndexedDB.
 
+## Publicar na Vercel para duas pessoas
+
+1. Importe o repositório atualizado na Vercel como Vite, na raiz. Mantenha o comando definido em `vercel.json`. Ele seleciona o modo compartilhado.
+2. Em Storage, crie um Vercel Blob **Private** exclusivo para o jardim e conecte ao projeto em Production. Confira se aparece `BLOB_STORE_ID`. Na Vercel, o SDK usa automaticamente a credencial temporária OIDC. Não é preciso cadastrar um token manualmente.
+3. Faça um novo deploy de produção após conectar o Blob. Abram a mesma URL nos dois aparelhos e testem com uma foto de exemplo.
+
+**Acesso público, sem conta nem senha.** Qualquer pessoa com o endereço pode ler fotos e bilhetes, adicionar fotos e alterar bilhetes. O Blob privado impede leitura direta do armazenamento, mas a API do site é pública. O cabeçalho de não indexação é apenas uma orientação para buscadores. Não conecte previews ao armazenamento de produção.
+
+O álbum atualiza ao abrir, voltar à janela ou reabrir o Álbum. É preciso estar online. Fotos grandes podem ser redimensionadas e convertidas para caber em 4 MB por envio. Guarde os originais. As fotos já salvas no navegador precisam ser adicionadas novamente. O painel local, a música e as preferências locais não são publicados.
+
+Para testar a integração sem credenciais, rode `npm run build -- --mode shared --outDir qa/shared` e `node check.mjs --shared`. O teste usa dois perfis do Chrome e simula o armazenamento em memória.
+
 ## Como experimentar
 
 Use Node 22.23 ou compatível. Execute `npm ci`, `npm run build` e `npm run preview`. Abra [o jardim](http://localhost:4173/) ou [o comparador](http://localhost:4173/?v=1). O comparador aceita 1, 2, 3, setas e R para repetir o crescimento. Para editar o código, use `npm run dev`. O service worker é gerado no build.
 
 Para simular a primeira visita, abra o [ensaio do aniversário](http://localhost:4173/?ensaio=1). Veja o [roteiro da apresentação](docs/apresentacao.md) para conferir a brisa, a câmera e os controles das repetições.
 
-Ao pôr do sol, toque na tulipa dourada para ler a carta. **Continuar** inicia a passagem em 3D para o segundo jardim. Cada frase aguarda um toque. **Pular** leva à explicação sobre a flor diária. Ao escolher **Ver o 2º jardim**, a câmera recua até a visão geral e os controles aparecem gradualmente.
+Ao pôr do sol, toque na tulipa dourada para ler a carta. **Continuar** inicia a passagem em 3D para o segundo jardim. Cada frase aguarda um toque. A primeira apresentação segue sem atalhos até o segundo jardim. Ao rever a história pelo menu, **Pular** permite avançar. Ao escolher **Ver o 2º jardim**, a câmera recua até a visão geral e os controles aparecem gradualmente.
 
 - Arraste para os lados e use + ou − para aproximar ou afastar.
 - Toque na câmera sobre uma tulipa. Em locais densos alguns marcadores ficam ocultos para evitar sobreposição. O álbum dá acesso a todas as datas com lembranças.
-- Em Álbum, escolha Adicionar lembrança. Escolha um dia, uma ou mais fotos e um bilhete. Salvar novamente para a mesma data adiciona fotos e atualiza o texto. Ocultar exemplos remove as ilustrações da navegação.
+- Em Álbum, escolha Adicionar lembrança. Escolha um dia e guarde um bilhete, uma ou mais fotos, ou os dois juntos. Sem foto, aparece apenas o bilhete amarelo. Com foto e texto, o bilhete fica em papel quadriculado junto à Polaroid. Sem texto, aparece só a Polaroid. Salvar novamente para a mesma data adiciona fotos e atualiza o texto. Ocultar exemplos remove as ilustrações da navegação.
 - As setas do calendário voltam e avançam um dia. Toque na data para abrir o calendário. Toque no mês para escolher outro mês. O botão de menu reúne a navegação, a lembrança do dia selecionado e a reprodução da história quando disponível. O álbum continua completo ao visitar o passado.
 - Toque no nome do jardim no canto superior esquerdo para trocar de ano. A abertura de cada jardim continua respeitando a data de aniversário.
 - Em Ver flor do dia, a câmera mostra apenas a flor da data selecionada no lugar onde nasceu, com o mesmo crescimento do jardim. Voltar ao jardim ou Esc recupera a vista anterior.
@@ -21,7 +33,7 @@ Ao pôr do sol, toque na tulipa dourada para ler a carta. **Continuar** inicia a
 
 No computador com mouse ou trackpad, abra [o painel local](http://localhost:4173/admin). A rota não aparece nos menus e não exige senha. O filtro de dispositivo é apenas uma restrição de interface.
 
-O painel usa o mesmo álbum do jardim. Permite adicionar fotos, revisar bilhetes, trocar as quatro frases de abertura, escolher um arquivo de áudio e definir uma cor para as pétalas de cada jardim disponível. As flores especiais branca e dourada são preservadas. Salve as alterações e reabra o jardim para aplicá-las. O botão de música inicia a reprodução. Para rever a abertura, use Ensaiar apresentação salva.
+O painel usa o mesmo álbum do jardim. Permite adicionar fotos, revisar bilhetes, editar os textos da apresentação, da tela de espera até a entrada no próximo jardim, incluindo a carta, escolher um arquivo de áudio e definir uma cor para as pétalas de cada jardim disponível. As flores especiais branca e dourada são preservadas. Salve as alterações e reabra o jardim para aplicá-las. O toque em **Clique para começar** inicia a trilha. O botão de música pausa ou retoma a reprodução. Para rever a abertura, use Ensaiar apresentação salva.
 
 Use o mesmo navegador, endereço e porta. Antes da estreia, [abra o jardim em preparação](http://localhost:4173/?ensaio=preparar). As preferências ficam no IndexedDB local e não são enviadas ao site privado.
 

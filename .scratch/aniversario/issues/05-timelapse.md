@@ -15,6 +15,6 @@
 
 Na introdução, a tulipa vermelha se recolhe primeiro para deixar a branca visível durante o giro da câmera. Para rever a história, escolha **Ver do início** no menu. O primeiro jardim aparece sem marcadores durante 20 segundos de reprodução. Pausar ou ocultar a aba interrompe a contagem. Pular e a preferência por movimento reduzido levam diretamente ao pôr do sol.
 
-**Repetir** reinicia a sequência. **Explorar jardim** volta à data e ao jardim selecionados. O toque na dourada para abrir a carta pertence ao item 06.
+Os atalhos só ficam disponíveis depois da primeira entrada completa no segundo jardim. Nas repetições, **Repetir** reinicia a sequência. **Explorar jardim** volta à data e ao jardim selecionados. O toque na dourada para abrir a carta pertence ao item 06.
 
 O teste `node check.mjs --replay` verifica a duração, a pausa, a repetição, a equivalência das cenas finais e o retorno ao histórico. As capturas ficam em `qa/`.

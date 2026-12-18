@@ -6,20 +6,23 @@ import './style.css'
 import './picker.css'
 import './controls.css'
 import picker from './picker.html?raw'
-import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,FlipVertical2,RotateCcw} from 'lucide'
-import {settings,loadSettings} from './preferences'
-import {attachment,preparePhoto} from './attachment'
+import {createIcons,Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw,Pencil,Download} from 'lucide'
+import {settings,loadSettings,storyText} from './preferences'
+import {attachment,preparePhoto,fitUpload} from './attachment'
 import {parse} from 'exifr'
 import {calendar} from './calendar'
 import {paint} from './sky'
 import {garden} from './garden'
 import {polaroid} from './polaroid'
 import {firstVisit,playYear,revealControl,introduceGarden} from './visit'
+import {installation} from './installation'
+import {gardenSound} from './sound'
 import {gardenTheme} from './themes'
 const $=q=>document.querySelector(q)
-const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,FlipVertical2,RotateCcw}})
+const icons=()=>createIcons({icons:{Music2,Pause,Images,Camera,CalendarDays,ChevronLeft,ChevronRight,Heart,Hand,Plus,Minus,Scan,X,Flower2,Menu,ChevronDown,RotateCcw,Pencil,Download}})
 const icon=name=>'<i data-lucide="'+name+'"></i>'
-const hosted=import.meta.env.MODE==='private'
+const shared=import.meta.env.MODE==='shared'
+const hosted=shared||import.meta.env.MODE==='private'
 const admin=/^\/admin\/?$/.test(location.pathname)
 const desktop=matchMedia('(hover:hover) and (pointer:fine)')
 if(admin)desktop.onchange=()=>location.reload()
@@ -48,9 +51,20 @@ function keepScreenOn(){
 }
 
 async function startApp(){
+const installer=admin?null:installation($('#welcome'))
 if(!admin)keepScreenOn()
 if(!hosted)await loadSettings()
-if(!admin)paint($('#sky'))
+if(!admin){
+ paint($('#sky'))
+ icons()
+}
+const sound=admin?null:gardenSound(settings.music,playing=>{
+ const button=$('#sound')
+ if(!button)return
+ button.innerHTML=icon(playing?'pause':'music-2')
+ button.setAttribute('aria-label',playing?'Pausar música':'Tocar música')
+ icons()
+})
 let skyYear=1
 const startDate='2025-12-19'
 const start=Date.parse(startDate),day=86400000
@@ -68,11 +82,15 @@ const first=year=>index((startYear+year-1)+startDate.slice(4))
 let field
 function mountGarden(){
  $('#experience').replaceWith($('#experience').content)
- if(!admin)field=garden($('#garden'))
+ if(!admin){
+  field=garden($('#garden'))
+  $('#sound').onclick=sound.toggle
+  sound.refresh()
+ }
  return field
 }
 if(admin)mountGarden()
-const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'),mountGarden,first(2)+1)
+const {now:visitTime,replay}=admin?{now:Date.now,replay:false}:await firstVisit($('#welcome'),mountGarden,first(2)+1,installer,sound)
 const lastDay=year=>Math.min(today(),first(year+1))
 const label=year=>year+'º jardim'
 function availableYear(){
@@ -230,8 +248,11 @@ function clearPrint(){
  field?.restore()
 }
 function closePopup(){
+ if(!modal.classList.contains('first-memory'))dismissPopup()
+}
+function dismissPopup(){
  if(closing)return
- if(!releasePrint)return finishClose()
+ if(!modal.classList.contains('print'))return finishClose()
  closing=true
  animatePhoto(0)
 }
@@ -255,20 +276,22 @@ function finishClose(){
  done?.()
 }
 modal.oncancel=e=>{e.preventDefault();closePopup()}
-function popup(html,photo=false){
+function popup(html,photo=false,firstMemory=false){
+ modal.classList.toggle('first-memory',firstMemory)
  clearPrint()
  modal.onkeydown=null
  modal.classList.toggle('print',photo)
  modal.classList.remove('correspondence')
  modal.removeAttribute('aria-label')
- modal.innerHTML='<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
- $('.close').onclick=closePopup
+ modal.innerHTML=firstMemory?html:'<button class="close" aria-label="Fechar">'+icon('x')+'</button>'+html
+ const close=modal.querySelector('.close')
+ if(close)close.onclick=closePopup
  icons()
  if(!modal.open)modal.showModal()
- else $('.close').focus({preventScroll:true})
+ else close?.focus({preventScroll:true})
  modal.scrollTop=0
  if($('#replay')){
-  revealControl($('.close'))
+  if(close)revealControl(close)
   modal.querySelectorAll('.sequence,.letter-actions').forEach(revealControl)
  }
 }
@@ -286,18 +309,27 @@ function openLetter(owner,exit){
  if(owner>=availableYear())return
  const anniversary=first(owner+1)
  const item=memories.get(key(owner,anniversary))
- const photos=item?.urls?.length?'<button class="link" id="letterPhotos">Ver fotos</button>':''
+ const photos=item?.urls?.length?'<button class="link" id="letterPhotos"></button>':''
  const next=owner+1
- const message=owner===1
-  ?'Há um ano, perto das seis, eu te fiz uma pergunta. Hoje, quando olho pra esse jardim, penso em todos os dias que vieram depois do seu sim.'
-  :'Mais um ano nosso floresceu. Ainda gosto de lembrar daquele fim de tarde em que a gente começou.'
+ const story=settings.story
  const pressed=`<svg class="pressed" viewBox="0 0 100 180" aria-hidden="true">
  <path d="M76 177Q33 102 47 36" fill="none" stroke="#70804d" stroke-width="2"/>
  <path fill="#758451" d="M58 133Q11 125 12 64Q41 92 58 133M51 105Q50 68 91 43Q83 88 51 105"/>
  <g transform="rotate(-18 47 39)"><path fill="#c77724" d="M47 58Q20 39 45 4Q67 26 47 58"/><path fill="#edac34" d="M47 58Q22 54 23 11Q54 30 47 58"/><path fill="#f8c960" d="M44 58Q36 34 68 12Q73 53 44 58"/></g>
  </svg>`
- const paper='<div class="letter-sheet"><article class="letter" tabindex="0" aria-label="Conteúdo da carta"><small>'+label(owner)+' · '+date(anniversary)+'</small><h2>Meu amor,</h2><p>'+message+'</p><p>Se eu pudesse voltar àquela tarde, faria a mesma pergunta. E hoje, com você aqui, quero continuar plantando os nossos dias.</p>'+pressed+'</article></div>'
- popup(paper+'<div class="letter-actions">'+photos+'<button class="action" id="nextGarden">Continuar</button></div>')
+ const paper='<div class="letter-sheet"><article class="letter" tabindex="0" aria-label="Conteúdo da carta"><div class="letter-paper"><small></small><h2></h2>'+pressed+'</div></article></div>'
+ popup(paper+'<div class="letter-actions">'+photos+'<button class="action" id="nextGarden"></button></div>')
+ const sheet=modal.querySelector('.letter-paper')
+ sheet.querySelector('small').textContent=storyText('heading',owner,date(anniversary))
+ sheet.querySelector('h2').textContent=story.greeting
+ const text=owner===1?story.letter:story.otherLetter
+ for(const paragraph of text.split(/\n\s*\n/)){
+  const p=document.createElement('p')
+  p.textContent=paragraph
+  sheet.lastElementChild.before(p)
+ }
+ if(photos)$('#letterPhotos').textContent=story.photos
+ $('#nextGarden').textContent=story.nextLetter
  modal.classList.add('correspondence')
  modal.setAttribute('aria-label','Carta de aniversário')
  if(photos)$('#letterPhotos').onclick=()=>{
@@ -319,21 +351,23 @@ function openLetter(owner,exit){
 function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
  const owner=letterOwner??year
  let item=memories.get(key(owner,i))
- if(firstMemory&&!item?.urls?.length)item={...samples.get(key(1,0)),text:item?.text||samples.get(key(1,0)).text}
+ if(firstMemory&&!item)item=samples.get(key(1,0))
+ if(firstMemory&&settings.story.firstNote)item={...item,text:settings.story.firstNote}
  if(!item||(!firstMemory&&!examples&&item.demo))return edit(i)
  const photo=item.demo||item.urls.length>0
  const controls=item.urls?.length>1?'<div class="sequence"><button aria-label="Foto anterior">'+icon('chevron-left')+'</button><span aria-live="polite"></span><button aria-label="Próxima foto">'+icon('chevron-right')+'</button></div>':''
- const note='<small>'+label(owner)+(item.demo?' · Exemplo com ilustração':'')+'</small><blockquote></blockquote>'
- const frame='<button class="flip" aria-label="Ver verso da foto" title="Ver verso da foto">'+icon('flip-vertical-2')+'</button><figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time>'+note+'</div></figure>'
- const editButton=item.demo||letterOwner?'':'<button class="action">Editar lembrança</button>'
- popup((photo?frame+controls:'<h2>'+date(i)+'</h2>'+note)+editButton,photo)
- $('blockquote').textContent=item.text
- if(controls)browsePhotos(item.urls)
- if(photo){
-  photoIndex=i-first(owner)
-  animatePhoto(1)
-  releasePrint=polaroid($('dialog figure'))
- }
+ const note=item.text?.trim()?'<div class="memory-note"><blockquote></blockquote></div>':''
+ const frame=photo?'<figure><div class="copy">'+thumb(item)+'<time datetime="'+iso(i)+'">'+date(i)+'</time></div></figure>':''
+ const editButton=item.demo||letterOwner?'':'<button class="action edit-memory" aria-label="Editar lembrança" title="Editar lembrança">'+icon('pencil')+'</button>'
+ const actions='<div class="photo-actions">'+controls+editButton+'</div>'
+ popup(frame+note+actions,true,firstMemory)
+ modal.setAttribute('aria-label','Lembrança de '+date(i)+' · '+label(owner)+(item.demo?' · Exemplo com ilustração':''))
+ if(firstMemory&&photo)modal.querySelector('time').textContent=storyText('firstCaption',owner,date(i))
+ if(note)modal.querySelector('blockquote').textContent=item.text
+ const navigate=controls?browsePhotos(item.urls):null
+ photoIndex=i-first(owner)
+ animatePhoto(1)
+ if(photo)releasePrint=polaroid($('dialog figure'),navigate)
  if(editButton)$('dialog .action').onclick=()=>{if(!closing)edit(i)}
  if(!preview&&unread(item)){
   try{
@@ -346,22 +380,19 @@ function openDay(i,{letterOwner,preview=false,firstMemory=false}={}){
 }
 function openFirstPhoto(done){
  openDay(0,{letterOwner:1,preview:true,firstMemory:true})
- let advance=false
- afterPopupClose=()=>done(advance)
+ afterPopupClose=done
  const button=document.createElement('button')
  button.className='action story-next touch-hint'
- button.textContent='Continuar nossa história'
+ button.textContent=settings.story.nextPhoto
  button.hidden=true
- modal.append(button)
- const timer=setTimeout(()=>revealControl(button),2400)
- button.onclick=()=>{advance=true;closePopup()}
- const closed=afterPopupClose
- afterPopupClose=()=>{clearTimeout(timer);closed()}
+ $('.photo-actions').append(button)
+ setTimeout(()=>revealControl(button),2400)
+ button.onclick=dismissPopup
 }
 function browsePhotos(urls){
  const image=$('figure img'),counter=$('.sequence span')
  const [prev,next]=document.querySelectorAll('.sequence button')
- let position=0,start
+ let position=0
  function move(delta){
   position=Math.max(0,Math.min(urls.length-1,position+delta))
   image.classList.remove('unavailable-photo')
@@ -380,19 +411,7 @@ function browsePhotos(urls){
   if(e.key==='ArrowLeft')move(-1)
   if(e.key==='ArrowRight')move(1)
  }
- image.draggable=false
- image.onpointerdown=e=>{
-  if(!e.isPrimary)return
-  start={x:e.clientX,y:e.clientY}
-  image.setPointerCapture(e.pointerId)
- }
- image.onpointerup=e=>{
-  if(!start||!e.isPrimary)return
-  const dx=e.clientX-start.x,dy=e.clientY-start.y
-  if(Math.abs(dx)>Math.max(36,Math.abs(dy)))move(dx<0?1:-1)
-  start=null
- }
- image.onpointercancel=()=>{start=null}
+ return move
 }
 async function photoDay(file){
  try{
@@ -412,7 +431,7 @@ async function photoDay(file){
 function edit(i){
  const adding=i===undefined
  i??=current
- popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><div class="day-label">Dia'+dateInput(i)+'</div><label>Fotos<input type="file" multiple accept="image/*"></label><label>Seu bilhete<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
+ popup('<h2>Guardar lembrança</h2><small>'+label(year)+'</small><form><div class="day-label">Dia'+dateInput(i)+'</div><label>Fotos (opcional)<input type="file" multiple accept="image/*"></label><label>Seu bilhete (opcional)<textarea rows="4" placeholder="O que você quer que ela lembre?"></textarea></label><small>Salvo somente neste navegador.</small><button class="action">Guardar no jardim</button></form>')
  const input=$('dialog input'),files=$('dialog input[type=file]'),note=$('dialog textarea')
  attachment(files,'Escolher fotos')
  calendar(input);icons()
@@ -424,7 +443,7 @@ function edit(i){
   const m=memory(index(input.value))
   revision=m?.revision||''
   if(!dirty)note.value=m&&!m.demo?m.text:''
-  form.querySelector(':scope > small').textContent=hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
+  form.querySelector(':scope > small').textContent=shared?'Quem tiver o link poderá ver as fotos e editar o bilhete.':hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
  sync()
  input.onchange=()=>{
@@ -490,12 +509,14 @@ function edit(i){
   form.querySelector(':scope > small').textContent='Preparando foto '+(n+1)+' de '+photos.length+'…'
   try{
    photos[n]=await preparePhoto(photos[n])
+   if(shared)photos[n]=await fitUpload(photos[n],4000000/photos.length)
   }catch{
    return failed('Não foi possível abrir “'+photos[n].name+'”. Escolha outra foto ou exporte em JPG ou PNG. Nada foi salvo.')
   }
   if(!modal.open||!form.isConnected)return
  }
  if(hosted){
+  if(shared&&photos.reduce((sum,file)=>sum+file.size,0)>4000000)return failed('Selecione menos fotos e tente novamente.')
   const body=new FormData()
   body.set('year',owner)
   body.set('i',j)
@@ -507,7 +528,7 @@ function edit(i){
    const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':savingAccount},body})
    if(account!==savingAccount)return
    if(response.status===409)return failed('O jardim mudou em outro aparelho. Copie seu bilhete e recarregue antes de tentar novamente.')
-   if(response.status===413)return failed('Envie menos de 24 MB por vez.')
+   if(response.status===413)return failed(shared?'Envie menos de 4 MB por vez.':'Envie menos de 24 MB por vez.')
    if(response.status===400)return failed('Use até 12 mil caracteres e fotos JPG, PNG, WebP, GIF ou AVIF.')
    if(!response.ok)throw new Error()
    saved(await response.json())
@@ -673,7 +694,15 @@ function render(){
  field.show(count,map,mode,{solo,year,length:first(year+1)-first(year)+1,today:today()-first(year),growth})
  if(mode===2&&!solo){
  const j=latestMemory()
- $('#stage').innerHTML=!Number.isFinite(j)?'<button class="action">Adicionar lembrança</button>':'<button class="polaroid">'+thumb(memory(j))+date(j)+'</button>'
+ const latest=memory(j)
+ if(!latest)$('#stage').innerHTML='<button class="action">Adicionar lembrança</button>'
+ else if(latest.demo||latest.urls.length)$('#stage').innerHTML='<button class="polaroid">'+thumb(latest)+date(j)+'</button>'
+ else{
+  const note=document.createElement('button')
+  note.className='memory-note'
+  note.textContent=latest.text
+  $('#stage').replaceChildren(note)
+ }
 
  }
  icons()
@@ -711,46 +740,13 @@ if(hosted)window.addEventListener('focus',async()=>{
  await syncPrivate()
  if(!modal.open&&!$('#replay'))render()
 })
-let audio,timer
-const track=settings.music?new Audio(URL.createObjectURL(settings.music)):null
-if(track)track.loop=true
-$('#sound').onclick=()=>{
- if(audio){
-  clearInterval(timer)
-  if(track)track.pause()
-  else audio.close()
-  audio=null
- }
- else if(track){
-  audio=track
-  track.play().catch(()=>{
-   if(audio===track){
-    $('#sound').click()
-    popup('<h2>Não foi possível tocar a música</h2><p>Confira o arquivo de áudio escolhido.</p>')
-   }
-  })
- }
- else{
- audio=new AudioContext()
- let i=0
- function play(){
- const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime
- osc.frequency.value=220*2**([0,7,12,16,14,7,5,12,16,19,16,12,3,10,15,19,17,12,5,12,17,16,12,7][i++%24]/12)
- gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.065,t+.05);gain.gain.exponentialRampToValueAtTime(.0001,t+2.8)
- osc.connect(gain).connect(audio.destination);osc.start();osc.stop(t+3)
- }
- play();timer=setInterval(play,450)
- }
- $('#sound').innerHTML=icon(audio?'pause':'music-2')
- $('#sound').setAttribute('aria-label',audio?'Pausar música':'Tocar música');icons()
-}
 if(replay)await new Promise(resolve=>playYear(field,first(2)+1,date,resolve,openLetter,openFirstPhoto))
 if(location.search.includes('v=')){
  document.body.classList.add('test')
  document.body.insertAdjacentHTML('beforeend',picker)
  window.variants=[0,1,2].map(i=>()=>{mode=i;field.adjust(0);render();return $('#stage').innerHTML})
  $('#stage').onclick=e=>{if(e.target.closest(".action"))edit()
- if(e.target.closest('.polaroid'))openDay(latestMemory())}
+ if(e.target.closest('.polaroid,.memory-note'))openDay(latestMemory())}
  await import('./picker.js')
 }else render()
 

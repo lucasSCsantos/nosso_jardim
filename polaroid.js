@@ -145,14 +145,14 @@ function innerShadow(ctx){
   ctx.fillRect(0,0,w,h)
  }
 }
-export function polaroid(figure){
+export function polaroid(figure,navigate){
  renderer??=new T.WebGLRenderer({alpha:true,antialias:true})
  const canvas=renderer.domElement
  const copy=figure.querySelector('.copy')
  const image=figure.querySelector('img')
  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
  const card=new T.Group()
- const flip=figure.parentElement.querySelector('.flip')
+ image.draggable=false
  const front=paperTexture(),reverse=paperTexture(true)
  const paper=new T.Mesh(undefined,new T.MeshPhongMaterial({
   map:front.texture,bumpMap:front.texture,bumpScale:.28,specular:0x15140f,shininess:8
@@ -259,13 +259,22 @@ export function polaroid(figure){
    frame=requestAnimationFrame(animate)
   }
  }
+ function turn(){
+  showBack(!flipped)
+ }
  function showBack(value){
   flipped=value
-  flip.title=value?'Ver frente da foto':'Ver verso da foto'
-  flip.setAttribute('aria-label',flip.title)
+  figure.setAttribute('aria-label',value?'Ver frente da foto':'Ver verso da foto')
   tilt(0,0)
  }
- flip.onclick=()=>showBack(!flipped)
+ figure.tabIndex=0
+ figure.setAttribute('role','button')
+ figure.setAttribute('aria-label','Ver verso da foto')
+ figure.onkeydown=e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return
+  e.preventDefault()
+  if(!e.repeat)turn()
+ }
  function resetSide(){
   if(flipped)showBack(false)
  }
@@ -275,7 +284,27 @@ export function polaroid(figure){
   tilt(((e.clientY-rect.top)/rect.height-.5)*.32,((e.clientX-rect.left)/rect.width-.5)*.4)
  }
  figure.onpointerleave=()=>tilt(0,0)
- figure.onpointerdown=()=>tilt(0,0)
+ let start
+ figure.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  tilt(0,0)
+  start={x:e.clientX,y:e.clientY}
+  figure.setPointerCapture(e.pointerId)
+ }
+ figure.onpointercancel=()=>{start=null}
+ figure.onpointerup=e=>{
+  if(!start||!e.isPrimary)return
+  const dx=e.clientX-start.x,dy=e.clientY-start.y
+  start=null
+  if(Math.abs(dx)>Math.max(36,Math.abs(dy))){
+   if(navigate&&!flipped)navigate(dx<0?1:-1)
+   else turn()
+   return
+  }
+  const rect=figure.getBoundingClientRect()
+  const edge=Math.min(e.clientX-rect.left,rect.right-e.clientX)
+  if(Math.hypot(dx,dy)<10&&edge<Math.max(36,rect.width*.18))turn()
+ }
  const observer=new ResizeObserver(resize)
  observer.observe(figure)
  image.onload=()=>{resetSide();resize()}

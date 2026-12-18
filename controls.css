@@ -86,6 +86,14 @@ dialog:has(.calendar) form{margin-top:12px}
 .opening-options input{margin:0;padding:0;width:14px;height:14px}
 .opening-options label:has(:checked){background:#446147;color:white}
 .opening-note{display:block;margin:10px 0 24px;color:#65765a}
+.story-group{border-top:1px solid #e6e0ce}
+.story-group summary{padding:16px 0;cursor:pointer;font-size:17px}
+.story-group[open] summary{color:#98394c}
+.story-group small{display:block;color:#58684f;line-height:1.5;margin-bottom:16px}
+.story-group label{font-size:14px}
+.story-group textarea{resize:vertical;font-size:16px;line-height:1.45}
+.story-group:last-of-type{border-bottom:1px solid #e6e0ce;margin-bottom:22px}
+.story-group~a{width:100%}
 .workspace input[type=color]{height:72px;cursor:pointer}
 .unavailable{text-align:center;margin:30vh auto}
 @media(max-width:680px){#admin{grid-template-columns:1fr}.sidebar{padding:18px;gap:4px}.sidebar img{display:none}.sidebar nav{display:grid;grid-template-columns:1fr 1fr}}

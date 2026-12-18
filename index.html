@@ -1,14 +1,28 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#faf2df"><title>Nosso jardim</title><link rel="icon" href="/192.png"></head>
+<meta name="theme-color" content="#faf2df"><title>Nosso jardim</title><link rel="preload" href="/Minhaletra-Regular.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="/192.png"></head>
 <body>
 <canvas id="sky"></canvas>
 <div id="welcome" aria-live="polite" hidden>
  <img src="/192.png" alt="">
  <div id="waiting">
   <h1>Nosso <em>jardim</em></h1>
-  <p>19 de dezembro de 2026 · 18h</p>
-  <small>Horário de São Paulo</small>
+  <div id="untilPremiere">
+   <p></p>
+   <small></small>
+   <div id="countdown" role="timer" aria-live="off" aria-label="Tempo até a estreia">
+    <div><b></b><small></small></div>
+    <div><b></b><small></small></div>
+    <div><b></b><small></small></div>
+    <div><b></b><small></small></div>
+   </div>
+  </div>
+  <button id="beginStory" class="action" hidden></button>
+  <div id="installation" hidden>
+   <div class="install-note"></div>
+   <button id="installGarden" aria-controls="installHelp"><i data-lucide="download"></i><span></span></button>
+   <div id="installHelp" hidden></div>
+  </div>
  </div>
 </div>
 <template id="experience">
@@ -22,7 +36,6 @@
  <button id="readLetter" class="inviting" aria-label="Abrir a flor de aniversário" hidden><span class="touch-hint" hidden>Toque na flor</span></button>
  <button id="firstFlower" aria-label="Abrir a primeira flor" hidden></button>
  <button id="flowerHint" class="touch-hint" hidden>Toque na primeira flor</button>
- <button id="continueStory" class="action touch-hint" hidden>Continuar nossa história <span aria-hidden="true">→</span></button>
 </div></template>
 <div id="pins"></div>
 <header><button id="gardens" class="brand" aria-label="Trocar de jardim"><img src="/192.png" alt=""><span></span><i data-lucide="chevron-down"></i></button>

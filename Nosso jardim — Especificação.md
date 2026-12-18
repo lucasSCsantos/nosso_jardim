@@ -55,7 +55,7 @@ Antes do aniversário, a reprodução termina no dia atual. A carta e o próximo
 
 - Arrastar movimenta a câmera. Aproximar, afastar e restaurar a vista funcionam por controles visíveis. Arrastar não deve abrir uma lembrança por acidente.
 - Uma marca de câmera identifica flores com fotos. Tocar na flor ou na marca amplia a flor e a mantém em destaque ao fundo enquanto a foto aparece em primeiro plano.
-- A foto abre como uma **Polaroid**, com borda clara, espaço inferior e data em letra manuscrita. O bilhete acompanha a foto. Se houver várias imagens naquele dia, ela pode deslizar ou usar setas para percorrê-las.
+- A foto abre como uma **Polaroid** na proporção 88 × 107. A imagem preenche uma janela quadrada com recorte central, sem esticar. A data manuscrita fica na borda inferior. O bilhete manuscrito em papel quadriculado aparece junto à borda inferior e continua legível ao virar a foto. Sem texto, aparece apenas a Polaroid. Sem imagem, aparece apenas o bilhete em papel amarelo. Textos longos têm rolagem própria e mantêm o tamanho da Polaroid. Se houver várias imagens naquele dia, ela pode deslizar ou usar setas para percorrê-las.
 - Fechar a Polaroid devolve o enquadramento e o foco anteriores. Tocar em uma flor sem foto destaca a planta e mostra a data, sem abrir um cartão vazio.
 - Se a tulipa de aniversário também tiver fotos, a carta abre primeiro e oferece acesso às fotos daquele dia.
 

@@ -29,6 +29,22 @@ export async function preparePhoto(file){
  return new File([jpeg],file.name+'.jpg',{type:'image/jpeg',lastModified:file.lastModified})
 }
 
+export async function fitUpload(file,limit){
+ if(file.size<=limit&&/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type))return file
+ const image=await createImageBitmap(file)
+ try{
+  const canvas=document.createElement('canvas')
+  const longest=Math.max(image.width,image.height)
+  for(let side=Math.min(longest,2560);;side*=.75){
+   canvas.width=Math.max(1,Math.round(image.width*side/longest))
+   canvas.height=Math.max(1,Math.round(image.height*side/longest))
+   canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.88))
+   if(blob.size<=limit||side<=900)return new File([blob],'foto',{type:blob.type})
+  }
+ }finally{image.close()}
+}
+
 export function attachment(input,prompt){
  const field=document.createElement('span')
  field.className='attachment'

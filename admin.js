@@ -1,5 +1,5 @@
 import {attachment} from './attachment'
-import {defaults,settings,saveSettings} from './preferences'
+import {defaults,storyDefaults,settings,saveSettings} from './preferences'
 import {openings,activeOpening} from './openings'
 
 export function adminPanel({years,year,select,edit,entries,thumb,date}){
@@ -79,28 +79,95 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
   }
   editor.append(styles)
   editor.insertAdjacentHTML('beforeend','<small class="opening-note">A abertura está fixa em '+activeOpening.name+'. As outras opções estão reservadas para uso futuro.</small>')
-  const fields=settings.messages.map((message,i)=>{
-   const label=document.createElement('label')
-   label.textContent='Frase '+(i+1)
-   const field=document.createElement('textarea')
-   field.rows=2
-   field.required=true
-   field.maxLength=120
-   field.value=message
-   label.append(field)
-   editor.append(label)
-   return field
-  })
-  save(()=>{
-   if(fields.some(field=>!field.value.trim())){
-    status.textContent='Preencha as quatro frases.'
-    return
+  const fields=[]
+  function group(title,items,help){
+   const section=document.createElement('details')
+   section.className='story-group'
+   section.open=!fields.length
+   const summary=document.createElement('summary')
+   summary.textContent=title
+   section.append(summary)
+   if(help){
+    const hint=document.createElement('small')
+    hint.textContent=help
+    section.append(hint)
    }
-   return {messages:fields.map(field=>field.value.trim().replace(/\s+/g,' '))}
+   for(const [key,name,max=120,rows=2] of items){
+    const opening=typeof key==='number'
+    const label=document.createElement('label')
+    label.textContent=name
+    const field=document.createElement('textarea')
+    field.rows=rows
+    field.required=key!=='firstNote'
+    if(max)field.maxLength=max
+    field.value=opening?settings.messages[key]:settings.story[key]
+    if(key==='firstNote')field.placeholder=entries().find(item=>item.year===1&&item.i===0)?.text||'Usar a lembrança do álbum'
+    label.append(field)
+    section.append(label)
+    fields.push({field,key,section,original:opening?defaults[key]:storyDefaults[key]})
+   }
+   editor.append(section)
+  }
+  group('Abertura',defaults.map((_,i)=>[i,'Frase '+(i+1)]))
+  group('Estreia e início',[
+   ['waitingTitle','Título',48,1],['waitingDate','Data e hora exibidas',64,1],['waitingZone','Fuso horário',48,1],
+   ['days','Dias',10,1],['hours','Horas',10,1],['minutes','Minutos',10,1],['seconds','Segundos',10,1],
+   ['begin','Botão para começar',36,1]
+  ],'Alterar o texto não muda o horário de liberação.')
+  group('Instalação',[
+   ['installNote','Recomendação de instalação',120],
+   ['install','Botão de instalação',32,1],['instructions','Botão de instruções',32,1],
+   ['installed','Depois de instalar',120],['iosHelp','Instruções para iPhone e iPad',260,3],
+   ['androidHelp','Instruções para Android',260,3],['desktopHelp','Instruções para computador',260,3]
+  ])
+  group('Primeira flor e passagem dos dias',[
+   ['firstHint','Convite para abrir a primeira flor',36,1],['firstCaption','Legenda da primeira Polaroid',26,1],
+   ['firstNote','Bilhete da apresentação',0,4],['nextPhoto','Botão abaixo da lembrança',30,1],
+   ['calendar','Calendário da animação',30,1],['goldenHint','Convite para abrir a flor dourada',32,1]
+  ],'Use {data} para mostrar o dia da cena. Deixe o bilhete vazio para usar a lembrança do álbum. O original fica preservado.')
+  group('Carta da flor dourada',[
+   ['heading','Cabeçalho',90],['greeting','Saudação',60,1],['letter','Texto da carta',0,10],
+   ['photos','Botão das fotos',18,1],['nextLetter','Botão depois da carta',20,1]
+  ],'Use {jardim} e {data} no cabeçalho. Uma linha em branco separa os parágrafos.')
+  group('Passagem para o segundo jardim',[
+   ['closing','Despedida do primeiro jardim'],['blankPage','Transição'],['newGarden','Chegada ao segundo jardim'],
+   ['daily','Flor de cada dia'],['returnVisit','Convite para voltar'],['enter','Botão para entrar no jardim',30,1]
+  ],'Use {jardim} no botão para mostrar o número do jardim. As duas últimas mensagens e o botão também aparecem nos próximos anos.')
+  group('Toques e controles da apresentação',[
+   ['advance','Instrução para avançar',36,1],['pause','Pausa',14,1],['resume','Retomada',14,1],
+   ['skip','Atalho para pular',14,1],['repeat','Repetição',14,1],['explore','Exploração',22,1]
+  ])
+  group('Aniversários seguintes',[
+   ['otherLetter','Texto das próximas cartas',0,8],['laterWelcome','Título de boas-vindas',80]
+  ],'O cabeçalho e a saudação são os mesmos da primeira carta.')
+  save(()=>{
+   const messages=[],story={}
+   for(const {key,field,section} of fields){
+    const value=field.value.trim()
+    if(field.required&&!value){
+     section.open=true
+     field.focus()
+     status.textContent='Preencha o campo destacado antes de salvar.'
+     field.setCustomValidity('Escreva um texto para este campo.')
+     field.oninput=()=>field.setCustomValidity('')
+     field.reportValidity()
+     return
+    }
+    const text=['letter','otherLetter','firstNote','laterWelcome'].includes(key)?value:value.replace(/\s+/g,' ')
+    if(typeof key==='number')messages[key]=text
+    else story[key]=text
+   }
+   return {messages,story}
   })
   const restore=document.createElement('button')
-  restore.textContent='Restaurar frases originais'
-  restore.onclick=()=>fields.forEach((field,i)=>field.value=defaults[i])
+  restore.textContent='Restaurar textos originais'
+  restore.onclick=()=>{
+   for(const {field,original} of fields){
+    field.value=original
+    field.setCustomValidity('')
+   }
+   status.textContent='Textos originais carregados. Salve para confirmar.'
+  }
   editor.append(restore)
   editor.insertAdjacentHTML('beforeend','<a href="/?ensaio=1">Ensaiar apresentação salva →</a>')
  }

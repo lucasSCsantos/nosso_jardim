@@ -2,7 +2,9 @@ import {paint} from './sky'
 import {startOpening} from './openings'
 import {gardenTheme} from './themes'
 const premiere=Date.parse('2026-12-19T18:00:00-03:00')
-import {settings} from './preferences'
+import {settings,storyText} from './preferences'
+let presentationComplete=false
+let rehearsal=false
 
 export function revealControl(control){
  control.hidden=false
@@ -13,20 +15,16 @@ export function revealControl(control){
 }
 
 async function crossGarden(field){
- const messages=[
-  'Assim ficou o nosso primeiro jardim.',
-  'Deixamos uma página em branco.',
-  'Aqui começa o nosso segundo jardim.',
-  'Todos os dias, uma nova flor vai nascer aqui.',
-  'Volte quando quiser para acompanhar cada brotinho crescer e se abrir.'
- ]
+ const story=settings.story
+ const messages=[story.closing,story.blankPage,story.newGarden,story.daily,story.returnVisit]
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const panel=document.createElement('dialog')
  panel.className='crossing'
  panel.setAttribute('aria-label','Passagem para o segundo jardim')
- panel.innerHTML='<strong aria-live="polite"></strong><button class="skip">Pular</button><button class="touch-hint" hidden></button>'
+ panel.innerHTML='<strong aria-live="polite"></strong><button class="skip" hidden></button><button class="touch-hint" hidden></button>'
  const title=panel.querySelector('strong')
  const skip=panel.querySelector('.skip'),next=panel.querySelector('.touch-hint')
+ skip.textContent=story.skip
  const sky=document.createElement('canvas')
  paint(sky,gardenTheme(2))
  const trip=field.beginCrossing()
@@ -61,12 +59,12 @@ async function crossGarden(field){
    title.textContent=messages[i]
    revealControl(title)
    next.hidden=true
-   next.textContent=last?'Ver o 2º jardim':'Toque para continuar'
-   skip.hidden=i>=3
+   next.textContent=last?storyText('enter',2):story.advance
+   skip.hidden=!presentationComplete||i>=3
    const action=await new Promise(resolve=>{
     panel.oncancel=e=>{e.preventDefault();resolve('cancel')}
     panel.onclick=e=>{
-     if(e.target===skip)resolve('skip')
+     if(e.target===skip&&!skip.hidden)resolve('skip')
      else if(!next.hidden&&(!last||e.target===next))resolve('next')
     }
     const ready=()=>{
@@ -117,6 +115,8 @@ export async function introduceGarden(year,field,enter){
    const fade=!matchMedia('(prefers-reduced-motion: reduce)').matches
    if(fade)document.body.classList.add('waiting-hud')
    enter()
+   presentationComplete=true
+   if(!rehearsal)localStorage.introductionSeen='complete'
    // Primeiro pintar o jardim na posição final, ainda sem os controles.
    if(fade)requestAnimationFrame(()=>requestAnimationFrame(()=>{
     document.body.classList.remove('waiting-hud')
@@ -133,7 +133,12 @@ export async function introduceGarden(year,field,enter){
  welcome.className='year-welcome'
  welcome.setAttribute('aria-label','Boas-vindas ao '+year+'º jardim')
  welcome.style.setProperty('--welcome-paper',theme.paper)
- welcome.innerHTML='<canvas class="year-sky" aria-hidden="true"></canvas><img src="/192.png" alt=""><h2>Um novo jardim <br>começa agora.</h2><p>Todos os dias, uma nova flor vai nascer aqui.</p><p>Volte quando quiser para acompanhar cada brotinho crescer e se abrir.</p><button class="action" hidden>Ver o '+year+'º jardim</button>'
+ welcome.innerHTML='<canvas class="year-sky" aria-hidden="true"></canvas><img src="/192.png" alt=""><h2></h2><p></p><p></p><button class="action" hidden></button>'
+ welcome.querySelector('h2').textContent=settings.story.laterWelcome
+ const [daily,returnVisit]=welcome.querySelectorAll('p')
+ daily.textContent=settings.story.daily
+ returnVisit.textContent=settings.story.returnVisit
+ welcome.querySelector('button').textContent=storyText('enter',year)
  paint(welcome.querySelector('canvas'),theme)
  document.body.append(welcome)
  const button=welcome.querySelector('button')
@@ -178,7 +183,7 @@ async function introduction(welcome,field,days){
   button.append(text)
   const hint=document.createElement('span')
   hint.className='touch-hint'
-  hint.textContent='Toque para continuar'
+  hint.textContent=settings.story.advance
   hint.hidden=true
   button.append(hint)
   await new Promise(resolve=>setTimeout(resolve,Math.max(travel,2200,message.split(' ').length*280)))
@@ -207,35 +212,71 @@ function rehearsalControls(){
  document.body.append(panel)
 }
 
-export async function firstVisit(welcome,mountGarden,days){
+async function waitForPremiere(welcome){
+ const story=settings.story
+ welcome.querySelector('#untilPremiere p').textContent=story.waitingDate
+ welcome.querySelector('#untilPremiere small').textContent=story.waitingZone
+ const digits=welcome.querySelectorAll('#countdown b')
+ const units=[story.days,story.hours,story.minutes,story.seconds]
+ digits.forEach((digit,i)=>digit.nextElementSibling.textContent=units[i])
+ await new Promise(resolve=>{
+  let timer
+  function update(){
+   clearTimeout(timer)
+   const remaining=premiere-Date.now()
+   if(remaining<=0){
+    window.removeEventListener('pageshow',update)
+    window.removeEventListener('focus',update)
+    document.removeEventListener('visibilitychange',update)
+    resolve()
+    return
+   }
+   const seconds=Math.ceil(remaining/1000)
+   const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
+   digits.forEach((digit,i)=>{
+    const value=String(values[i]).padStart(2,'0')
+    if(digit.textContent!==value)digit.textContent=value
+   })
+   timer=setTimeout(update,remaining%1000||1000)
+  }
+  window.addEventListener('pageshow',update)
+  window.addEventListener('focus',update)
+  document.addEventListener('visibilitychange',update)
+  update()
+ })
+}
+
+export async function firstVisit(welcome,mountGarden,days,installer,sound){
  const mode=new URLSearchParams(location.search).get('ensaio')
  const simulate=mode==='1'
  const prepare=mode==='preparar'
+ rehearsal=simulate||prepare
+ presentationComplete=!simulate&&localStorage.introductionSeen==='complete'
  if(simulate||prepare)rehearsalControls()
  const now=simulate?()=>premiere:Date.now
- if(!prepare&&now()<premiere){
-  welcome.hidden=false
-  await new Promise(resolve=>{
-   function check(){
-    if(Date.now()<premiere)return
-    clearInterval(timer)
-    window.removeEventListener('pageshow',check)
-    window.removeEventListener('focus',check)
-    document.removeEventListener('visibilitychange',check)
-    resolve()
-   }
-   const timer=setInterval(check,1000)
-   window.addEventListener('pageshow',check)
-   window.addEventListener('focus',check)
-   document.addEventListener('visibilitychange',check)
-  })
- }
  const replay=simulate||(!prepare&&!localStorage.introductionSeen)
+ if(replay||(!prepare&&now()<premiere)){
+  const title=welcome.querySelector('h1')
+  if(title.textContent!==settings.story.waitingTitle)title.textContent=settings.story.waitingTitle
+  installer.show(settings.story)
+  welcome.hidden=false
+  if(now()<premiere)await waitForPremiere(welcome)
+  welcome.querySelector('#untilPremiere').hidden=true
+  if(replay){
+   const begin=welcome.querySelector('#beginStory')
+   begin.textContent=settings.story.begin
+   begin.hidden=false
+   await new Promise(resolve=>begin.addEventListener('click',()=>{
+    sound.start()
+    resolve()
+   },{once:true}))
+  }
+ }
+ installer.dispose()
  const field=mountGarden()
  if(replay){
   document.body.classList.add('entering')
   await introduction(welcome,field,days)
-  if(!simulate)localStorage.introductionSeen='1'
  }
  else welcome.remove()
  return {now,replay}
@@ -250,10 +291,15 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  const letter=panel.querySelector('#readLetter')
  const letterHint=letter.querySelector('span')
  const welcome=document.querySelector('#welcome')
- let firstShowing=!!welcome,dockTimer
+ let dockTimer
  const firstFlower=panel.querySelector('#firstFlower')
  const flowerHint=panel.querySelector('#flowerHint')
- const continueStory=panel.querySelector('#continueStory')
+ const story=settings.story
+ flowerHint.textContent=story.firstHint
+ letterHint.textContent=story.goldenHint
+ skip.textContent=story.skip
+ repeat.textContent=story.repeat
+ explore.textContent=story.explore
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const duration=20000
  const retreatDuration=2600,bloomDuration=2600,bloomStart=duration-bloomDuration
@@ -267,7 +313,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   const sunset=Math.max(0,(elapsed-13000)/7000)
   const retreat=Math.min(1,elapsed/retreatDuration)
   panel.style.setProperty('--sunset',sunset)
-  time.textContent=date(index)
+  time.textContent=storyText('calendar',1,date(index))
   field.reveal(index,elapsed/duration,Math.max(0,(elapsed-bloomStart)/bloomDuration),retreat)
  }
  function end(){
@@ -277,10 +323,9 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   show()
   pause.hidden=skip.hidden=true
   dock.hidden=true
-  firstShowing=false
   revealControl(letter)
   letter.focus({preventScroll:true})
-  dockTimer=setTimeout(()=>{
+  if(presentationComplete)dockTimer=setTimeout(()=>{
    repeat.hidden=reduced.matches
    explore.hidden=false
    revealControl(dock)
@@ -317,23 +362,22 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   flowerHint.hidden=true
   cancelAnimationFrame(isolationFrame)
   firstFlower.remove()
-  continueStory.hidden=true
   clearTimeout(dockTimer)
   repeat.hidden=explore.hidden=letter.hidden=letterHint.hidden=dock.hidden=true
   elapsed=0
   paused=false
   if(reduced.matches)return end()
-  if(!firstShowing){
+  if(presentationComplete){
    pause.hidden=skip.hidden=false
    revealControl(dock)
-   pause.textContent='Pausar'
+   pause.textContent=story.pause
    pause.focus({preventScroll:true})
   }
   resume()
  }
  pause.onclick=()=>{
   paused=!paused
-  pause.textContent=paused?'Retomar':'Pausar'
+  pause.textContent=paused?story.resume:story.pause
   if(paused)stop()
   else resume()
  }
@@ -344,21 +388,16 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
   clearTimeout(hintTimer)
   flowerHint.hidden=true
   firstFlower.classList.remove('inviting')
-  firstPhoto(advance=>{
-   firstFlower.remove()
-   if(advance)return start()
-   revealControl(continueStory)
-   continueStory.focus({preventScroll:true})
-  })
+  firstPhoto(start)
  }
  flowerHint.onclick=()=>firstFlower.click()
- continueStory.onclick=start
  letter.onclick=()=>{
   clearTimeout(hintTimer)
   letterHint.hidden=true
-  readLetter(1,()=>explore.click())
+  readLetter(1,leavePresentation)
  }
- explore.onclick=()=>{
+ explore.onclick=leavePresentation
+ function leavePresentation(){
   document.removeEventListener('visibilitychange',visibility)
   reduced.removeEventListener('change',end)
   document.body.classList.remove('playing')
@@ -373,7 +412,7 @@ export function playYear(field,days,date,finish,readLetter,firstPhoto){
  reduced.addEventListener('change',end)
  panel.style.setProperty('--sunset',0)
  pause.hidden=skip.hidden=repeat.hidden=explore.hidden=true
- time.textContent=date(0)
+ time.textContent=storyText('calendar',1,date(0))
  firstFlower.hidden=false
  firstFlower.disabled=true
  const isolationStart=performance.now()

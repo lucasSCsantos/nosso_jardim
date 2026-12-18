@@ -2,7 +2,7 @@ import {attachment} from './attachment'
 import {defaults,storyDefaults,settings,saveSettings} from './preferences'
 import {openings,activeOpening} from './openings'
 
-export function adminPanel({years,year,select,edit,entries,thumb,date}){
+export function adminPanel({years,year,select,edit,entries,thumb,date,shared,albumError}){
  const root=document.createElement('div')
  root.id='admin'
  root.innerHTML=`<div class="sidebar">
@@ -15,6 +15,10 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
  <div class="workspace"><small>EDIÇÃO LOCAL</small><h2></h2><div id="editor"></div>
  <p role="status"></p><small>As alterações ficam neste navegador.</small></div>`
  document.body.append(root)
+ if(shared){
+  root.querySelector('.workspace>small').textContent='EDIÇÃO ONLINE'
+  root.querySelector('.workspace>small:last-child').textContent='As alterações aparecem para todos ao reabrir o jardim.'
+ }
  const editor=root.querySelector('#editor'),status=root.querySelector('[role=status]')
  const tabs=[...root.querySelectorAll('nav button')]
  function gardens(){
@@ -29,6 +33,10 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
   editor.append(selectYear)
  }
  function album(){
+  if(albumError){
+   editor.textContent='Não foi possível carregar o álbum. Recarregue a página para tentar novamente.'
+   return
+  }
   gardens()
   editor.insertAdjacentHTML('beforeend','<button class="save">Adicionar lembrança</button><section></section>')
   editor.querySelector('button').onclick=()=>edit()
@@ -59,7 +67,7 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
      open(active)
      status.textContent='Alterações salvas.'
     }
-   }catch{status.textContent='Não foi possível salvar. Confira o espaço disponível.'}
+   }catch(error){status.textContent=shared?error.message:'Não foi possível salvar. Confira o espaço disponível.'}
    finally{button.disabled=false}
   }
  }
@@ -180,13 +188,14 @@ export function adminPanel({years,year,select,edit,entries,thumb,date}){
   function preview(track){
    music=track
    if(musicUrl)URL.revokeObjectURL(musicUrl)
-   editor.querySelector('p').textContent=music?.name||'Melodia original do jardim'
+   editor.querySelector('p').textContent=typeof music==='string'?'Música do jardim':music?.name||'Melodia original do jardim'
    player.hidden=!music
    player.removeAttribute('src')
-   if(music)player.src=musicUrl=URL.createObjectURL(music)
+   if(music)player.src=typeof music==='string'?music:(musicUrl=URL.createObjectURL(music))
    player.load()
   }
   preview(settings.music)
+  if(shared)editor.querySelector('label').append(' (até 4 MB)')
   file.onchange=()=>{if(file.files.length)preview(file.files[0])}
   editor.querySelector('button').onclick=()=>{file.value='';file.dispatchEvent(new Event('change'));preview(null)}
   save(()=>{

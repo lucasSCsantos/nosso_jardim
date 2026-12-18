@@ -1,6 +1,7 @@
 {
  "buildCommand": "npm run build -- --mode shared",
  "outputDirectory": "dist",
+ "rewrites": [{"source": "/admin", "destination": "/index.html"}],
  "headers": [
   {"source": "/(.*)", "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive"}]}
  ]

@@ -43,8 +43,22 @@ export const settings={messages:defaults,story:{...storyDefaults},colors:{},musi
 export function storyText(key,garden,date){
  return settings.story[key].replaceAll('{jardim}',garden+'º jardim').replaceAll('{data}',date)
 }
-let db
-export async function loadSettings(){
+let db,revision
+const endpoint='/api/memories?settings'
+function applyShared(data){
+ revision=data.revision
+ settings.messages=data.messages||defaults
+ settings.story={...storyDefaults,...data.story}
+ settings.colors=data.colors||{}
+ settings.music=data.music?'/api/memories?music='+data.music:null
+}
+export async function loadSettings(shared=false){
+ if(shared){
+  const response=await fetch(endpoint,{cache:'no-store'})
+  if(!response.ok)throw new Error()
+  applyShared(await response.json())
+  return
+ }
  db=await new Promise((resolve,reject)=>{
   const request=indexedDB.open('preferencias-jardim',1)
   request.onupgradeneeded=()=>request.result.createObjectStore('config')
@@ -62,6 +76,21 @@ export async function loadSettings(){
  })
 }
 export async function saveSettings(changes){
+ if(revision!==undefined){
+  const body=new FormData()
+  body.set('revision',revision)
+  if(changes.music instanceof File){
+   if(changes.music.size>4000000)throw new Error('Escolha um áudio de até 4 MB.')
+   body.set('music',changes.music)
+  }else if(typeof changes.music==='string')return
+  else body.set('changes',JSON.stringify(changes))
+  const response=await fetch(endpoint,{method:'POST',headers:{'X-Jardim':'settings'},body}).catch(()=>null)
+  if(response?.status===409)throw new Error('Outra pessoa salvou alterações. Copie sua edição e recarregue a página.')
+  if(response?.status===400)throw new Error('Confira os textos ou o formato do áudio e tente novamente.')
+  if(!response?.ok)throw new Error('Não foi possível salvar. Confira a conexão e tente novamente.')
+  applyShared(await response.json())
+  return
+ }
  const tx=db.transaction('config','readwrite')
  const store=tx.objectStore('config')
  const request=store.get('jardim')

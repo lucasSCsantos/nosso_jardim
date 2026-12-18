@@ -10,7 +10,9 @@ Protótipo de um presente de primeiro aniversário de namoro, feito com Three.js
 
 **Acesso público, sem conta nem senha.** Qualquer pessoa com o endereço pode ler fotos e bilhetes, adicionar fotos e alterar bilhetes. O Blob privado impede leitura direta do armazenamento, mas a API do site é pública. O cabeçalho de não indexação é apenas uma orientação para buscadores. Não conecte previews ao armazenamento de produção.
 
-O álbum atualiza ao abrir, voltar à janela ou reabrir o Álbum. É preciso estar online. Fotos grandes podem ser redimensionadas e convertidas para caber em 4 MB por envio. Guarde os originais. As fotos já salvas no navegador precisam ser adicionadas novamente. O painel local, a música e as preferências locais não são publicados.
+O álbum atualiza ao abrir, voltar à janela ou reabrir o Álbum. É preciso estar online. Fotos grandes podem ser redimensionadas e convertidas para caber em 4 MB por envio. Guarde os originais. As fotos já salvas no navegador precisam ser adicionadas novamente.
+
+Na Vercel, abra `/admin` no celular ou computador. Qualquer pessoa com o endereço pode editar o álbum, os textos, a música (até 4 MB) e as cores sem senha. As configurações ficam no Blob e aparecem ao reabrir o jardim. As preferências do localhost não são importadas.
 
 Para testar a integração sem credenciais, rode `npm run build -- --mode shared --outDir qa/shared` e `node check.mjs --shared`. O teste usa dois perfis do Chrome e simula o armazenamento em memória.
 

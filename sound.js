@@ -1,7 +1,7 @@
 const melody=[0,7,12,16,14,7,5,12,16,19,16,12,3,10,15,19,17,12,5,12,17,12,7]
 
 export function gardenSound(music,update){
- const track=music?new Audio(URL.createObjectURL(music)):null
+ const track=music?new Audio(typeof music==='string'?music:URL.createObjectURL(music)):null
  if(track)track.loop=true
  let context,timer,playing=false,custom=!!track,index=0,next=0
  function schedule(){

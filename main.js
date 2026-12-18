@@ -25,8 +25,8 @@ const shared=import.meta.env.MODE==='shared'
 const hosted=shared||import.meta.env.MODE==='private'
 const admin=/^\/admin\/?$/.test(location.pathname)
 const desktop=matchMedia('(hover:hover) and (pointer:fine)')
-if(admin)desktop.onchange=()=>location.reload()
-if(admin&&(hosted||!desktop.matches||navigator.userAgentData?.mobile)){
+if(admin&&!shared)desktop.onchange=()=>location.reload()
+if(admin&&!shared&&(hosted||!desktop.matches||navigator.userAgentData?.mobile)){
  document.body.innerHTML='<div class="unavailable"><h2>Disponível apenas no computador</h2><a href="/">Voltar ao jardim</a></div>'
 }else await startApp()
 
@@ -53,7 +53,15 @@ function keepScreenOn(){
 async function startApp(){
 const installer=admin?null:installation($('#welcome'))
 if(!admin)keepScreenOn()
-if(!hosted)await loadSettings()
+if(shared){
+ try{await loadSettings(true)}
+ catch{
+  if(admin){
+   document.body.innerHTML='<div class="unavailable"><h2>Não foi possível carregar as configurações do jardim.</h2><a href="/admin">Tentar novamente</a></div>'
+   return
+  }
+ }
+}else if(!hosted)await loadSettings()
 if(!admin){
  paint($('#sky'))
  icons()
@@ -726,6 +734,7 @@ if(admin){
  document.body.replaceChildren(modal)
  const {adminPanel}=await import('./admin')
  refreshAdmin=adminPanel({
+  shared,albumError:shared&&!account,
   years:availableYear(),year,select:value=>{year=value;current=lastDay(year)},
   entries:()=>[...memories.values()],thumb,date,edit
  })

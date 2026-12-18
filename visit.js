@@ -213,6 +213,7 @@ function rehearsalControls(){
 }
 
 async function waitForPremiere(welcome){
+ welcome.querySelector('#previewGarden').onclick=()=>location.assign('?ensaio=preparar')
  const story=settings.story
  welcome.querySelector('#untilPremiere p').textContent=story.waitingDate
  welcome.querySelector('#untilPremiere small').textContent=story.waitingZone

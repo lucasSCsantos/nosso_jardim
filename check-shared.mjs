@@ -31,8 +31,14 @@ async function device(width){
   const response=await api.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()}))
   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
  })
- await page.goto('https://jardim.test/?ensaio=preparar')
+ await page.clock.setFixedTime(new Date('2026-12-18T15:00:00Z'))
+ await page.goto('https://jardim.test/')
+ const preview=page.getByRole('button',{name:'Ver o jardim',exact:true})
+ await preview.waitFor()
+ await page.screenshot({path:'qa/contagem-'+width+'.png'})
+ await preview.click()
  await page.locator('#album').waitFor()
+ assert.equal(await page.evaluate(()=>localStorage.introductionSeen),undefined)
  return page
 }
 try{
@@ -50,6 +56,14 @@ try{
  await b.getByLabel('Próxima foto').click()
  assert.equal(await b.locator('figure img').evaluate(async img=>{await img.decode();return img.naturalWidth}),512)
  await b.screenshot({path:'qa/compartilhado-mobile.png'})
+ await b.getByLabel('Editar lembrança').click()
+ await b.locator('textarea').fill('Bilhete alterado')
+ await b.getByText('Guardar no jardim').click()
+ await b.getByText('Bilhete alterado',{exact:true}).waitFor()
+ await a.reload()
+ await a.locator('#album').click()
+ await a.locator('section button:has(img[data-memory])').first().click()
+ assert.equal(await a.locator('blockquote').innerText(),'Bilhete alterado')
  assert.deepEqual(errors,[])
  console.log('Álbum compartilhado verificado')
 }finally{

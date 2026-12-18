@@ -1105,6 +1105,30 @@ if(process.argv.includes('--shared')){
 }
 let b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
+if(process.argv.includes('--push')||process.argv.length===2){
+ const page=await b.newPage({permissions:['notifications']})
+ const origin='http://localhost:4173'
+ const cdp=await page.context().newCDPSession(page)
+ let registrationId
+ cdp.on('ServiceWorker.workerRegistrationUpdated',({registrations})=>{
+  for(const item of registrations)if(item.scopeURL===origin+'/')registrationId=item.registrationId
+ })
+ await cdp.send('ServiceWorker.enable')
+ await page.goto(origin)
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+ const data={title:'Teste do jardim',body:'Aviso de teste',url:'/?album=1'}
+ await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:JSON.stringify(data)})
+ const result=await page.waitForFunction(async()=>{
+  const [notice]=await (await navigator.serviceWorker.ready).getNotifications()
+  if(!notice)return false
+  notice.close()
+  return {title:notice.title,body:notice.body,url:notice.data.url}
+ },null,{timeout:8000})
+ assert.deepEqual(await result.jsonValue(),data)
+ await page.close()
+ console.log('Push no service worker OK')
+}
+if(!process.argv.includes('--push')){
 const news=process.argv.includes('--news'),replay=process.argv.includes('--replay')
 const presentation=process.argv.includes('--presentation')
 const years=process.argv.includes('--years')
@@ -1412,6 +1436,7 @@ if(fs.existsSync('qa/legacy/index.html')){
   }
  }
  console.log('protótipo OK')
+}
 }
 }
 }finally{await b.close()}

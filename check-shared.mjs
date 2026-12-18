@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {sharedAlbum} from './shared-album.js'
+import {pushService} from './push-service.js'
+import {generateVAPIDKeys,generateRequestDetails} from 'web-push'
+import {randomBytes} from 'node:crypto'
 
 delete process.env.BLOB_READ_WRITE_TOKEN
 process.env.BLOB_STORE_ID='store_sintetico'
 const files=new Map()
-const api=sharedAlbum({
+const storage={
  BlobPreconditionFailedError:class extends Error{},
  get(path,{access}){
   assert.equal(access,'private')
@@ -18,17 +21,48 @@ const api=sharedAlbum({
   files.set(path,data)
   return data
  }
+}
+const deliveries=[]
+const push=pushService(storage,async(device,payload,options)=>{
+ const encrypted=generateRequestDetails(device,payload,options)
+ assert.ok(encrypted.body.length>0)
+ deliveries.push(JSON.parse(payload))
 })
+const pending=[]
+const api=sharedAlbum(storage,(event,data)=>pending.push(push.notify(event,data)))
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
 async function device(width){
  const page=await browser.newPage({viewport:{width,height:800},serviceWorkers:'block',reducedMotion:'reduce'})
  page.setDefaultTimeout(30000)
  page.on('pageerror',error=>errors.push(error.message))
+ const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/test-'+width,
+  keys:{auth:randomBytes(16).toString('base64url'),p256dh:generateVAPIDKeys().publicKey}}
+ await page.addInitScript(sub=>{
+  Object.defineProperty(navigator,'standalone',{value:true})
+  Object.defineProperty(window,'Notification',{value:{
+   get permission(){return localStorage.mockPermission||'default'},
+   requestPermission:async()=>localStorage.mockPermission='granted'
+  }})
+  function current(){
+   if(!localStorage.mockKey)return null
+   return {...sub,options:{applicationServerKey:Uint8Array.from(JSON.parse(localStorage.mockKey))},
+    unsubscribe:async()=>localStorage.removeItem('mockKey'),
+    toJSON:()=>sub}
+  }
+  Object.defineProperty(navigator.serviceWorker,'ready',{value:Promise.resolve({pushManager:{
+   getSubscription:async()=>current(),subscribe:async options=>{
+    if(options.applicationServerKey.length!==65||!options.userVisibleOnly)throw new Error()
+    localStorage.mockKey=JSON.stringify([...options.applicationServerKey])
+    return current()
+   }
+  }})})
+ },subscription)
  await page.route('https://jardim.test/**',async route=>{
   const req=route.request(),url=new URL(req.url())
-  if(url.pathname!=='/api/memories')return route.fulfill({path:'qa/shared'+(['/', '/admin'].includes(url.pathname)?'/index.html':url.pathname)})
-  const response=await api.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()}))
+  if(!['/api/memories','/api/push'].includes(url.pathname))return route.fulfill({path:'qa/shared'+(['/', '/admin'].includes(url.pathname)?'/index.html':url.pathname)})
+  const handler=url.pathname==='/api/push'?push:api
+  const response=await handler.fetch(new Request(url,{method:req.method(),headers:await req.allHeaders(),body:req.postDataBuffer()}))
   await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())})
  })
  await page.clock.setFixedTime(new Date('2026-12-18T15:00:00Z'))
@@ -36,6 +70,8 @@ async function device(width){
  const preview=page.getByRole('button',{name:'Ver o jardim',exact:true})
  await preview.waitFor()
  await page.screenshot({path:'qa/contagem-'+width+'.png'})
+ await page.getByRole('button',{name:'Ativar notificações',exact:true}).click()
+ await page.getByText('Notificações ativadas neste aparelho.').waitFor()
  await preview.click()
  await page.locator('#album').waitFor()
  assert.equal(await page.evaluate(()=>localStorage.introductionSeen),undefined)
@@ -49,6 +85,20 @@ try{
  await a.locator('input[type=file]').setInputFiles(['public/192.png','public/512.png'])
  await a.getByText('Guardar no jardim').click()
  await a.locator('blockquote').waitFor()
+ await Promise.all(pending)
+ assert.equal(deliveries.length,2)
+ assert.equal(deliveries[0].url,'/?album=1')
+ assert.ok(!JSON.stringify(deliveries).includes('Teste compartilhado'))
+ const origin='https://jardim.test'
+ const stale=new FormData()
+ for(const [name,value] of Object.entries({year:1,i:364,text:'Conflito',revision:'desatualizada'}))stale.set(name,value)
+ const conflict=await api.fetch(new Request(origin+'/api/memories',{
+  method:'POST',headers:{origin,'X-Jardim':'jardim/'},body:stale
+ }))
+ assert.equal(conflict.status,409)
+ assert.equal(pending.length,1)
+ const keyResponse=await push.fetch(new Request(origin+'/api/push'))
+ assert.deepEqual(Object.keys(await keyResponse.json()),['publicKey'])
  await a.screenshot({path:'qa/compartilhado-desktop.png'})
  await b.locator('#album').click()
  await b.locator('section button').filter({hasText:'1 novidade'}).click()
@@ -60,6 +110,20 @@ try{
  await b.locator('textarea').fill('Bilhete alterado')
  await b.getByText('Guardar no jardim').click()
  await b.getByText('Bilhete alterado',{exact:true}).waitFor()
+ await Promise.all(pending)
+ assert.equal(deliveries.length,2)
+ await b.goto('https://jardim.test'+deliveries[0].url)
+ await b.getByText('Nosso álbum',{exact:true}).waitFor()
+ await b.keyboard.press('Escape')
+ await b.locator('#menu').click()
+ await b.getByRole('button',{name:'Desativar notificações',exact:true}).click()
+ await b.getByText('Notificações desativadas neste aparelho.').waitFor()
+ await push.notify('memory.added',{})
+ assert.equal(deliveries.length,3)
+ const expired=pushService(storage,async()=>{throw {statusCode:410}})
+ await expired.notify('memory.added',{})
+ await push.notify('memory.added',{})
+ assert.equal(deliveries.length,3)
  await a.reload()
  await a.locator('#album').click()
  await a.locator('section button:has(img[data-memory])').first().click()

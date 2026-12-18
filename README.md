@@ -16,6 +16,18 @@ Na Vercel, abra `/admin` no celular ou computador. Qualquer pessoa com o endere�
 
 Para testar a integração sem credenciais, rode `npm run build -- --mode shared --outDir qa/shared` e `node check.mjs --shared`. O teste usa dois perfis do Chrome e simula o armazenamento em memória.
 
+## Notificações no app instalado
+
+Abra o jardim pelo ícone instalado, toque em **Ativar notificações** na tela de espera ou em **Menu** e permita os avisos no aparelho. No iPhone ou iPad, use iOS/iPadOS 16.4 ou posterior e adicione o site à Tela de Início. Para parar de receber avisos, use **Desativar notificações** no mesmo aparelho.
+
+Cada envio com fotos ou o primeiro bilhete de uma data gera um aviso para todos os aparelhos inscritos, inclusive o de quem salvou. Editar o texto existente não dispara outro aviso. O aviso abre o álbum e não inclui fotos nem textos pessoais. A entrega depende do serviço de push e das permissões do sistema.
+
+O servidor cria as chaves VAPID automaticamente no Blob privado em `push/registry.json`. Esse arquivo também guarda até 64 inscrições. Não o publique nem o apague. O navegador recebe somente a chave pública e reconfirma a inscrição ao abrir o app. O servidor remove inscrições expiradas e não disponibiliza uma rota pública para disparar mensagens arbitrárias.
+
+Para adicionar um evento, registre o nome e a função que monta `{title,body,url}` em `events` no arquivo `push-service.js`. Use uma URL relativa do próprio jardim. No código de servidor, importe `notify` de `notifications-server.js` e chame `notify('nome.do.evento', dados)` depois que a operação for confirmada. O envio acontece em segundo plano. O exemplo `memory.added` recebe `{year,i,revision}` pela função injetada em `api/memories.js`.
+
+Com o preview local ativo, `node check.mjs --push` simula a chegada de um aviso no service worker do Chrome. O teste `--shared` usa inscrições e armazenamento simulados, gera uma requisição Web Push criptografada e verifica o destino, a desativação e a remoção de inscrições expiradas.
+
 ## Como experimentar
 
 Use Node 22.23 ou compatível. Execute `npm ci`, `npm run build` e `npm run preview`. Abra [o jardim](http://localhost:4173/) ou [o comparador](http://localhost:4173/?v=1). O comparador aceita 1, 2, 3, setas e R para repetir o crescimento. Para editar o código, use `npm run dev`. O service worker é gerado no build.

@@ -1,7 +1,7 @@
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff'}
 const reply=(data,status=200)=>Response.json(data,{status,headers})
 
-export async function memories(request,bucket,prefix,photoPath='/api/photo/'){
+export async function memories(request,bucket,prefix,photoPath='/api/photo/',notify){
  const index=prefix+'index.json'
  const record=await bucket.get(index)
  const items=record?await record.json():{}
@@ -36,6 +36,7 @@ export async function memories(request,bucket,prefix,photoPath='/api/photo/'){
   const result=await bucket.put(index,JSON.stringify(items),{onlyIf:record?{etagMatches:record.etag}:{etagDoesNotMatch:'*'}})
   if(!result)return reply(null,409)
   uploaded.length=0
+  if(fresh)notify?.('memory.added',{year,i,revision})
   return reply(item)
  }finally{
   if(uploaded.length)await bucket.delete(uploaded)

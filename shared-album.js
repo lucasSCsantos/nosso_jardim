@@ -53,7 +53,7 @@ async function preferences(request,bucket){
  return Response.json(next,{headers})
 }
 
-export function sharedAlbum({get,put,del,BlobPreconditionFailedError}){
+export function sharedAlbum({get,put,del,BlobPreconditionFailedError},notify){
  const bucket={
   async get(path){
    const data=await get(path,{access:'private',useCache:false})
@@ -91,7 +91,7 @@ export function sharedAlbum({get,put,del,BlobPreconditionFailedError}){
     if(!data)return status(404)
     return new Response(data.stream,{headers:{...headers,'content-type':data.blob.contentType}})
    }
-   return memories(request,bucket,prefix,'/api/memories?photo=')
+   return memories(request,bucket,prefix,'/api/memories?photo=',notify)
   }
  }
 }

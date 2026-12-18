@@ -28,6 +28,9 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #waiting h1{font-size:clamp(42px,10vw,96px)}
 #waiting p{margin:24px 0 4px;font-size:clamp(16px,3vw,20px)}
 #waiting small{font-size:14px}
+.push-settings{margin:12px auto 0;max-width:320px;text-align:center}
+.push-settings button.link{margin:0 auto;color:#803545}
+.push-settings small{display:block;line-height:1.4;text-wrap:balance}
 #welcome:not(.opening){overflow:auto;align-content:safe center;padding-block:24px max(24px,9dvh)}
 #waiting{width:min(100%,480px);min-width:0}
 #countdown{display:grid;grid-template-columns:repeat(4,1fr);margin:clamp(18px,5dvh,46px) auto 0}

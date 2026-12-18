@@ -248,12 +248,13 @@ async function waitForPremiere(welcome){
 }
 
 export async function firstVisit(welcome,mountGarden,days,installer,sound){
- const mode=new URLSearchParams(location.search).get('ensaio')
+ const params=new URLSearchParams(location.search)
+ const mode=params.get('ensaio')
  const simulate=mode==='1'
- const prepare=mode==='preparar'
- rehearsal=simulate||prepare
+ const prepare=mode==='preparar'||(import.meta.env.MODE==='shared'&&params.get('album')==='1')
+ rehearsal=simulate||mode==='preparar'
  presentationComplete=!simulate&&localStorage.introductionSeen==='complete'
- if(simulate||prepare)rehearsalControls()
+ if(rehearsal)rehearsalControls()
  const now=simulate?()=>premiere:Date.now
  const replay=simulate||(!prepare&&!localStorage.introductionSeen)
  if(replay||(!prepare&&now()<premiere)){

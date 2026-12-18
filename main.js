@@ -16,6 +16,7 @@ import {garden} from './garden'
 import {polaroid} from './polaroid'
 import {firstVisit,playYear,revealControl,introduceGarden} from './visit'
 import {installation} from './installation'
+import {notifications} from './notifications'
 import {gardenSound} from './sound'
 import {gardenTheme} from './themes'
 const $=q=>document.querySelector(q)
@@ -52,6 +53,8 @@ function keepScreenOn(){
 
 async function startApp(){
 const installer=admin?null:installation($('#welcome'))
+const push=shared&&!admin&&notifications()
+if(push)$('#waiting').append(push)
 if(!admin)keepScreenOn()
 if(shared){
  try{await loadSettings(true)}
@@ -635,6 +638,7 @@ $('#menu').onclick=()=>{
  $('#choose').onclick=$('#date').onclick
  $('#entry').innerHTML=icon('camera')+(visibleDays().includes(current)?'Abrir lembrança':'Adicionar lembrança')
  $('#entry').onclick=()=>openDay(current)
+ if(push)modal.append(push)
  if(availableYear()>1){
   const replayButton=document.createElement('button')
   replayButton.className='link'
@@ -758,6 +762,10 @@ if(location.search.includes('v=')){
  if(e.target.closest('.polaroid,.memory-note'))openDay(latestMemory())}
  await import('./picker.js')
 }else render()
+if(shared&&new URLSearchParams(location.search).get('album')==='1'){
+ history.replaceState(null,'',location.pathname)
+ if(!modal.open&&!$('#replay')&&account)album()
+}
 
 
 }

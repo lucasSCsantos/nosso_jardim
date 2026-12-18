@@ -1,5 +1,6 @@
 import {ECDH} from 'node:crypto'
 import * as webPush from 'web-push'
+import {premiere} from './premiere.js'
 
 // Apenas eventos internos podem escolher o conteúdo enviado aos aparelhos.
 const events={
@@ -29,7 +30,7 @@ function subscriptionOf(input){
  }catch{return null}
 }
 
-export function pushService(blob,send=webPush.sendNotification){
+export function pushService(blob,send=webPush.sendNotification,now=Date.now){
  async function read(){
   const file=await blob.get(path,{access:'private',useCache:false})
   if(!file)return null
@@ -85,6 +86,7 @@ export function pushService(blob,send=webPush.sendNotification){
  }
 
  async function notify(event,context){
+  if(event==='memory.added'&&now()<premiere)return
   const payload=JSON.stringify(events[event](context))
   const registry=await read()
   if(!registry)return

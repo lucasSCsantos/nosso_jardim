@@ -552,12 +552,12 @@ async function checkLaunch(browser){
  await page.clock.pauseAt(new Date('2026-12-19T20:59:30Z'))
  await page.goto('http://localhost:4173/')
  await page.locator('#countdown').waitFor()
+ assert.equal(await page.getByRole('button',{name:'Ver o jardim',exact:true}).count(),0)
  await page.screenshot({path:'qa/espera-instalacao.png'})
  await page.getByRole('button',{name:'Como instalar'}).tap()
  await page.locator('#installHelp').waitFor()
  await page.clock.fastForward(31000)
  await page.locator('#beginStory').waitFor()
- assert.equal(await page.locator('#previewGarden').isVisible(),false)
  await page.evaluate(()=>{
   const invitation=new Event('beforeinstallprompt',{cancelable:true})
   invitation.prompt=async()=>{window.asked=true}

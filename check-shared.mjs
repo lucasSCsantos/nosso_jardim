@@ -24,11 +24,13 @@ const storage={
  }
 }
 const deliveries=[]
+const launch=Date.parse('2026-12-19T21:00:00Z')
+let serverTime=launch-1
 const push=pushService(storage,async(device,payload,options)=>{
  const encrypted=generateRequestDetails(device,payload,options)
  assert.ok(encrypted.body.length>0)
  deliveries.push(JSON.parse(payload))
-})
+},()=>serverTime)
 const pending=[]
 const api=sharedAlbum(storage,(event,data)=>pending.push(push.notify(event,data)))
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
@@ -68,12 +70,21 @@ async function device(width){
  })
  await page.clock.setFixedTime(new Date('2026-12-18T15:00:00Z'))
  await page.goto('https://jardim.test/')
- const preview=page.getByRole('button',{name:'Ver o jardim',exact:true})
- await preview.waitFor()
+ await page.locator('#countdown').waitFor()
+ assert.equal(await page.getByRole('button',{name:'Ver o jardim',exact:true}).count(),0)
+ assert.equal(await page.locator('#album').count(),0)
  await page.screenshot({path:'qa/contagem-'+width+'.png'})
  await page.getByRole('button',{name:'Ativar notificações',exact:true}).click()
  await page.getByText('Notificações ativadas neste aparelho.').waitFor()
- await preview.click()
+ await page.goto('https://jardim.test/?album=1')
+ await page.locator('#countdown').waitFor()
+ assert.equal(new URL(page.url()).search,'')
+ assert.equal(await page.locator('#album').count(),0)
+ await page.goto('https://jardim.test/admin')
+ await page.getByRole('button',{name:'Adicionar lembrança',exact:true}).click()
+ await page.locator('textarea').waitFor()
+ await page.keyboard.press('Escape')
+ await page.getByRole('link',{name:/Ver jardim/}).click()
  await page.locator('#album').waitFor()
  assert.equal(await page.evaluate(()=>localStorage.introductionSeen),undefined)
  return page
@@ -87,6 +98,9 @@ try{
  await a.getByText('Guardar no jardim').click()
  await a.locator('blockquote').waitFor()
  await Promise.all(pending)
+ assert.equal(deliveries.length,0,'As fotos preparadas antes da estreia não devem enviar avisos')
+ serverTime=launch
+ await push.notify('memory.added',{})
  assert.equal(deliveries.length,2)
  assert.equal(deliveries[0].url,'/?album=1')
  assert.ok(!JSON.stringify(deliveries).includes('Teste compartilhado'))
@@ -138,6 +152,7 @@ try{
  await b.getByText('Bilhete alterado',{exact:true}).waitFor()
  await Promise.all(pending)
  assert.equal(deliveries.length,2)
+ await b.clock.setFixedTime(new Date(launch))
  await b.goto('https://jardim.test'+deliveries[0].url)
  await b.getByText('Nosso álbum',{exact:true}).waitFor()
  await b.keyboard.press('Escape')
@@ -146,7 +161,7 @@ try{
  await b.getByText('Notificações desativadas neste aparelho.').waitFor()
  await push.notify('memory.added',{})
  assert.equal(deliveries.length,3)
- const expired=pushService(storage,async()=>{throw {statusCode:410}})
+ const expired=pushService(storage,async()=>{throw {statusCode:410}},()=>serverTime)
  await expired.notify('memory.added',{})
  await push.notify('memory.added',{})
  assert.equal(deliveries.length,3)

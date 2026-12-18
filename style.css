@@ -45,7 +45,7 @@ body:has(dialog.print[open]) #replay :is(time,button,.dock){visibility:hidden}
 #installGarden[hidden]{display:none}
 #installGarden span{text-decoration:underline;text-underline-offset:4px}
 #installHelp{padding:10px 12px;background:#fffaf0c9;border-radius:10px}
-#beginStory,#previewGarden{margin:18px auto 0;padding:14px 28px;max-width:100%}
+#beginStory{margin:18px auto 0;padding:14px 28px;max-width:100%}
 @media(max-height:440px){
  #welcome:not(.opening){padding-block:12px}
  #welcome:not(.opening) img{width:52px;margin-bottom:6px}

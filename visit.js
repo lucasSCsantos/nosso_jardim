@@ -1,7 +1,7 @@
 import {paint} from './sky'
 import {startOpening} from './openings'
 import {gardenTheme} from './themes'
-const premiere=Date.parse('2026-12-19T18:00:00-03:00')
+import {premiere} from './premiere.js'
 import {settings,storyText} from './preferences'
 let presentationComplete=false
 let rehearsal=false
@@ -213,7 +213,6 @@ function rehearsalControls(){
 }
 
 async function waitForPremiere(welcome){
- welcome.querySelector('#previewGarden').onclick=()=>location.assign('?ensaio=preparar')
  const story=settings.story
  welcome.querySelector('#untilPremiere p').textContent=story.waitingDate
  welcome.querySelector('#untilPremiere small').textContent=story.waitingZone
@@ -251,7 +250,10 @@ export async function firstVisit(welcome,mountGarden,days,installer,sound){
  const params=new URLSearchParams(location.search)
  const mode=params.get('ensaio')
  const simulate=mode==='1'
- const prepare=mode==='preparar'||(import.meta.env.MODE==='shared'&&params.get('album')==='1')
+ const albumLink=import.meta.env.MODE==='shared'&&params.get('album')==='1'
+ const earlyLink=albumLink&&Date.now()<premiere
+ if(earlyLink)history.replaceState(null,'',location.pathname)
+ const prepare=mode==='preparar'||(albumLink&&!earlyLink)
  rehearsal=simulate||mode==='preparar'
  presentationComplete=!simulate&&localStorage.introductionSeen==='complete'
  if(rehearsal)rehearsalControls()

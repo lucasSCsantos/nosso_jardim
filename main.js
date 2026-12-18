@@ -448,12 +448,14 @@ function edit(i){
  calendar(input);icons()
  const form=input.form
  const submit=form.querySelector('.action')
- let revision,manual=false,dirty=false
+ let revision,baseText,manual=false,dirty=false
  note.oninput=()=>{dirty=true}
  function sync(){
   const m=memory(index(input.value))
   revision=m?.revision||''
-  if(!dirty)note.value=m&&!m.demo?m.text:''
+  baseText=m&&!m.demo?m.text:''
+  if(!dirty)note.value=baseText
+  submit.textContent='Guardar no jardim'
   form.querySelector(':scope > small').textContent=shared?'Quem tiver o link poderá ver as fotos e editar o bilhete.':hosted?'Salvo na sua conta privada. As novas fotos serão adicionadas às anteriores.':m?.files?'As novas fotos serão adicionadas às existentes neste navegador.':'Salvo somente neste navegador.'
  }
  sync()
@@ -533,12 +535,25 @@ function edit(i){
   body.set('i',j)
   body.set('text',text)
   body.set('revision',revision)
+  body.set('baseText',baseText)
   for(const file of photos)body.append('photos',file)
   try{
    const savingAccount=account
    const response=await fetch('/api/memories',{method:'POST',headers:{'X-Jardim':savingAccount},body})
    if(account!==savingAccount)return
-   if(response.status===409)return failed('O jardim mudou em outro aparelho. Copie seu bilhete e recarregue antes de tentar novamente.')
+   if(response.status===409){
+    const latest=(await response.json())?.current
+    if(!latest)return failed('Não foi possível atualizar esta lembrança. Seu rascunho continua aqui.')
+    memories.set(key(owner,j),latest)
+    revision=latest.revision
+    baseText=latest.text
+    if(!dirty||text===latest.text||text===body.get('baseText')){
+     if(text!==latest.text)note.value=latest.text
+     return failed('A lembrança foi atualizada. Confira o bilhete e tente guardar novamente.')
+    }
+    submit.textContent='Substituir bilhete e guardar'
+    return failed('O bilhete salvo mudou. Confira antes de substituir. Versão salva: '+(latest.text||'(sem bilhete)'))
+   }
    if(response.status===413)return failed(shared?'Envie menos de 4 MB por vez.':'Envie menos de 24 MB por vez.')
    if(response.status===400)return failed('Use até 12 mil caracteres e fotos JPG, PNG, WebP, GIF ou AVIF.')
    if(!response.ok)throw new Error()

@@ -1100,6 +1100,7 @@ async function checkAdmin(browser){
 }
 fs.mkdirSync('qa',{recursive:true})
 if(process.argv.includes('--shared')){
+ await import('./check-memory-save.mjs')
  await import('./check-shared.mjs')
  process.exit(0)
 }

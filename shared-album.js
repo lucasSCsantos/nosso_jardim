@@ -56,7 +56,8 @@ async function preferences(request,bucket){
 export function sharedAlbum({get,put,del,BlobPreconditionFailedError},notify){
  const bucket={
   async get(path){
-   const data=await get(path,{access:'private',useCache:false})
+   // A gravação condicional precisa do ETag original, sem transformação por compressão.
+   const data=await get(path,{access:'private',useCache:false,headers:{'accept-encoding':'identity'}})
    if(!data)return null
    return {etag:data.blob.etag,json:()=>new Response(data.stream).json()}
   },
